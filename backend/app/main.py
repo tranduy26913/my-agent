@@ -15,8 +15,9 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from app.api import admin, admin_users, ask, health, hr, kb, library, me, ocr, stt
+from app.api import admin, admin_users, ask, health, hr, kb, library, me, ocr, prompts, stt
 from app.ocr import jobs
+from app.prompts import service as prompt_service
 from app.stt import jobs as stt_jobs
 
 log = logging.getLogger("api")
@@ -27,6 +28,7 @@ async def lifespan(app: FastAPI):
     # Chạy nền: DB tắt/chậm không được chặn API khởi động (/readyz sẽ báo 503 đúng tình trạng).
     threading.Thread(target=jobs.startup, name="ocr-startup", daemon=True).start()
     threading.Thread(target=stt_jobs.startup, name="stt-startup", daemon=True).start()
+    threading.Thread(target=prompt_service.startup, name="prompts-startup", daemon=True).start()
     yield
 
 
@@ -41,6 +43,7 @@ def create_app() -> FastAPI:
     # ^ /api/kb/ask và /api/kb/library dành cho mọi nhân viên, khác phần còn lại của /api/kb (chỉ admin)
     app.include_router(me.router, prefix="/api/me")
     app.include_router(hr.router, prefix="/api/hr")
+    app.include_router(prompts.router, prefix="/api/prompts")
     app.include_router(admin.router, prefix="/api/admin")
     app.include_router(admin_users.router, prefix="/api/admin")
     # Router nghiệp vụ khác thêm ở đây, mỗi cái một dòng.

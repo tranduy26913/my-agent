@@ -258,6 +258,26 @@ class OcrJob(Base):
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
 
 
+class PromptTemplate(Base):
+    """Prompt mẫu dùng chung (Thư viện prompt). Ai cũng xem và thêm được; sửa/xoá do người tạo hoặc admin.
+
+    `official` = mẫu chuẩn do quản trị/hệ thống duyệt: nổi lên đầu danh sách. Chỉ admin đặt được cờ này.
+    Cột kiểu portable để test được trên SQLite.
+    """
+
+    __tablename__ = "prompt_templates"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    title: Mapped[str] = mapped_column(String(120))
+    description: Mapped[str] = mapped_column(String(300), default="")
+    body: Mapped[str] = mapped_column(Text)  # có thể chứa biến dạng {{ten_bien}}
+    category: Mapped[str] = mapped_column(String(32), index=True)
+    official: Mapped[bool] = mapped_column(Boolean, default=False)
+    author_email: Mapped[str] = mapped_column(String(255), index=True)
+    author_name: Mapped[str] = mapped_column(String(128), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
 class SttJob(Base):
     """Job chép lời ghi âm (ADR-006). KHÔNG lưu file âm thanh và KHÔNG lưu tên file: chỉ metadata + kết quả.
 
