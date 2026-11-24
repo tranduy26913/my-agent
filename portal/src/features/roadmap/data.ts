@@ -22,7 +22,6 @@ export const LANES: Lane[] = [
 export interface Phase {
   n: number;
   title: string;
-  time: string;
   /** Cổng duyệt đặt ở cuối giai đoạn này. */
   gate?: { code: string; text: string };
 }
@@ -31,13 +30,12 @@ export const PHASES: Phase[] = [
   {
     n: 1,
     title: "Khởi động & nền móng",
-    time: "Tháng 1",
     gate: { code: "G0", text: "chính sách được duyệt, gateway sẵn sàng thì mới cấp tài khoản" },
   },
-  { n: 2, title: "Đào tạo & thí điểm", time: "Tháng 2 – 4" },
-  { n: 3, title: "Đánh giá kết quả", time: "Tháng 5", gate: { code: "G1", text: "đạt tiêu chí ở 3.4 mới mở rộng" } },
-  { n: 4, title: "Mở rộng toàn doanh nghiệp", time: "Tháng 6 – 9" },
-  { n: 5, title: "Vận hành & cải tiến liên tục", time: "Từ tháng 10" },
+  { n: 2, title: "Đào tạo & thí điểm" },
+  { n: 3, title: "Đánh giá kết quả", gate: { code: "G1", text: "đạt tiêu chí ở 3.4 mới mở rộng" } },
+  { n: 4, title: "Mở rộng toàn doanh nghiệp" },
+  { n: 5, title: "Vận hành & cải tiến liên tục" },
 ];
 
 export interface RoadmapCard {
@@ -47,8 +45,6 @@ export interface RoadmapCard {
   phase: number;
   title: string;
   bullets: string[];
-  /** Ý bổ sung ngoài kế hoạch gốc. */
-  added?: boolean;
   /** Nhãn cảnh báo thứ tự làm. */
   early?: string;
   /** Hiện trạng đã có sẵn của hệ thống. */
@@ -58,28 +54,28 @@ export interface RoadmapCard {
 export const CARDS: RoadmapCard[] = [
   // GĐ 1
   {
-    id: "3.1", lane: "gov", phase: 1, added: true,
+    id: "3.1", lane: "gov", phase: 1,
     title: "Ban chỉ đạo AI và lãnh đạo bảo trợ",
     bullets: ["Một lãnh đạo cấp cao đứng tên dự án", "Nhóm điều phối: CNTT, Bảo mật, Pháp chế, đại diện nghiệp vụ", "Chốt mục tiêu, ngân sách, phạm vi thí điểm"],
   },
   {
-    id: "3.2", lane: "gov", phase: 1, added: true,
+    id: "3.2", lane: "gov", phase: 1,
     title: "Chính sách sử dụng AI và phân loại dữ liệu",
     bullets: ["Ba mức dữ liệu: Công khai, Nội bộ, Mật", "Danh sách công cụ được phép và việc không được làm", "Đối chiếu Luật Bảo vệ dữ liệu cá nhân 2025"],
   },
   {
-    id: "1.6", lane: "people", phase: 1, added: true,
+    id: "1.6", lane: "people", phase: 1,
     title: "Khảo sát nhu cầu và đo mốc ban đầu",
     bullets: ["Phỏng vấn từng phòng ban, liệt kê việc lặp lại tốn giờ", "Đo thời gian xử lý hiện tại của 3 đến 5 việc tiêu biểu", "Không có mốc này thì bước 1.4 không chứng minh được hiệu quả"],
   },
   {
-    id: "2.4", lane: "tools", phase: 1, added: true,
+    id: "2.4", lane: "tools", phase: 1,
     title: "Chọn nền tảng và nhà cung cấp",
     bullets: ["Gói doanh nghiệp Claude, ChatGPT: cam kết không dùng dữ liệu để huấn luyện, có SSO, có hợp đồng xử lý dữ liệu", "Mô hình chạy nội bộ cho dữ liệu Mật", "Đăng nhập một lần dùng chung cho mọi công cụ"],
   },
   // GĐ 2
   {
-    id: "3.3", lane: "gov", phase: 2, added: true,
+    id: "3.3", lane: "gov", phase: 2,
     title: "Giám sát thí điểm",
     bullets: ["Rà log gateway 2.2 hằng tuần: dữ liệu bị chặn, truy cập bất thường", "Quy trình báo và xử lý sự cố rò rỉ dữ liệu"],
   },
@@ -111,7 +107,7 @@ export const CARDS: RoadmapCard[] = [
   },
   // GĐ 3
   {
-    id: "3.4", lane: "gov", phase: 3, added: true,
+    id: "3.4", lane: "gov", phase: 3,
     title: "Cổng quyết định mở rộng",
     bullets: ["Ban chỉ đạo duyệt dựa trên số liệu của 1.4", "Ví dụ tiêu chí: 60% Champion dùng hằng tuần, tiết kiệm 20% thời gian ở ít nhất 3 việc, không có sự cố với dữ liệu Mật", "Chưa đạt thì quay lại GĐ 2 với nhóm việc khác"],
   },
@@ -121,13 +117,13 @@ export const CARDS: RoadmapCard[] = [
     bullets: ["Số liệu dùng thật lấy từ gateway: người dùng, tần suất, chi phí", "Khảo sát Champion: thời gian tiết kiệm, chất lượng đầu ra", "So với mốc 1.6, xếp hạng việc nào nên làm tiếp"],
   },
   {
-    id: "2.5", lane: "tools", phase: 3, added: true,
+    id: "2.5", lane: "tools", phase: 3,
     title: "Đánh giá chất lượng công cụ",
     bullets: ["Bộ câu hỏi chuẩn cho RAG: tỉ lệ trả lời đúng, có dẫn nguồn", "Chọn 2 đến 3 quy trình có lợi ích rõ nhất để làm Agent ở 2.3"],
   },
   // GĐ 4
   {
-    id: "3.5", lane: "gov", phase: 4, added: true,
+    id: "3.5", lane: "gov", phase: 4,
     title: "Hỗ trợ và quản lý thay đổi",
     bullets: ["Kênh hỗ trợ AI, câu hỏi thường gặp", "Truyền thông nội bộ các ca thành công", "Ghi nhận, khen thưởng sáng kiến"],
   },
@@ -143,17 +139,17 @@ export const CARDS: RoadmapCard[] = [
   },
   // GĐ 5
   {
-    id: "3.6", lane: "gov", phase: 5, added: true,
+    id: "3.6", lane: "gov", phase: 5,
     title: "Rà soát định kỳ hằng quý",
     bullets: ["Cập nhật chính sách theo công cụ và quy định mới", "Kiểm tra quyền truy cập, thu hồi tài khoản không dùng", "Báo cáo lãnh đạo: sử dụng, chi phí, rủi ro"],
   },
   {
-    id: "1.7", lane: "people", phase: 5, added: true,
+    id: "1.7", lane: "people", phase: 5,
     title: "Đào tạo nâng cao và cộng đồng nội bộ",
     bullets: ["Lớp nâng cao cho người dùng nhiều, chứng nhận nội bộ", "Buổi chia sẻ định kỳ giữa các Champion"],
   },
   {
-    id: "2.6", lane: "tools", phase: 5, added: true,
+    id: "2.6", lane: "tools", phase: 5,
     title: "Vận hành hệ thống AI",
     bullets: ["Theo dõi chi phí, độ trễ, lỗi của từng công cụ", "Thay hoặc nâng mô hình, chạy lại bộ đánh giá 2.5 trước khi đổi", "Cập nhật kho tri thức khi tài liệu thay đổi"],
   },

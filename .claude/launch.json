@@ -47,6 +47,17 @@
       "port": 3100
     },
     {
+      "name": "portal-prod",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "portal",
+        "run",
+        "start"
+      ],
+      "port": 3100
+    },
+    {
       "name": "api",
       "runtimeExecutable": "cmd",
       "runtimeArgs": [

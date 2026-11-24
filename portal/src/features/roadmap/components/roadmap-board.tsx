@@ -4,7 +4,6 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { cn } from "cn";
 import { CARDS, EDGES, LANES, PHASES, type LaneId, type RoadmapCard } from "../data";
 
@@ -13,8 +12,6 @@ import { CARDS, EDGES, LANES, PHASES, type LaneId, type RoadmapCard } from "../d
  * thẻ nên phải đo DOM sau khi render và đo lại khi khung đổi kích thước. Dưới 1081px không vẽ mũi tên: các thẻ xếp
  * dọc theo giai đoạn và mối liên hệ hiện thành nút bấm trong từng thẻ.
  */
-
-type Filter = "all" | "original" | "added";
 
 /** Màu từng làn: [chữ/tiêu đề, nền cột, nền thẻ, viền thẻ]. */
 const LANE_STYLE: Record<LaneId, CSSProperties> = {
@@ -155,7 +152,6 @@ function computeGeometry(board: HTMLElement, cards: Map<string, HTMLElement>): G
 export function RoadmapBoard() {
   const boardRef = useRef<HTMLDivElement>(null);
   const cardRefs = useRef(new Map<string, HTMLElement>());
-  const [filter, setFilter] = useState<Filter>("all");
   const [current, setCurrent] = useState<string | null>(null);
   const [geo, setGeo] = useState<Geometry | null>(null);
 
@@ -208,8 +204,16 @@ export function RoadmapBoard() {
     const onKey = (ev: KeyboardEvent) => {
       if (ev.key === "Escape") setCurrent(null);
     };
+    // Bấm ra ngoài mọi thẻ thì bỏ chọn. Nút "→ id" nằm trong thẻ nên không bị tính là bấm ra ngoài.
+    const onClick = (ev: MouseEvent) => {
+      if (!(ev.target as Element | null)?.closest?.("[data-id]")) setCurrent(null);
+    };
     document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
+    document.addEventListener("click", onClick);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("click", onClick);
+    };
   }, []);
 
   const focusing = current !== null;
@@ -218,9 +222,7 @@ export function RoadmapBoard() {
   const cardsOf = (phase: number, lane: LaneId) => CARDS.filter((c) => c.phase === phase && c.lane === lane);
 
   const dimmed = (c: RoadmapCard) =>
-    (focusing && c.id !== current && !linked.has(c.id)) ||
-    (filter === "added" && !c.added) ||
-    (filter === "original" && !!c.added);
+    focusing && c.id !== current && !linked.has(c.id);
 
   return (
     <div className="flex flex-col gap-4">
@@ -233,28 +235,11 @@ export function RoadmapBoard() {
             </span>
           ))}
           <span className="inline-flex items-center gap-2">
-            <i className="border-muted-foreground inline-block size-3 rounded-[3px] border-[1.5px] border-dashed" />
-            Ý bổ sung
-          </span>
-          <span className="inline-flex items-center gap-2">
             <i className="border-destructive inline-block h-0 w-[18px] border-t-2 border-dashed" />
             Cổng duyệt
           </span>
         </div>
-        <ToggleGroup
-          type="single"
-          variant="outline"
-          size="sm"
-          spacing={0}
-          value={filter}
-          onValueChange={(v) => v && setFilter(v as Filter)}
-          aria-label="Lọc thẻ"
-        >
-          <ToggleGroupItem value="all">Tất cả</ToggleGroupItem>
-          <ToggleGroupItem value="original">Kế hoạch gốc</ToggleGroupItem>
-          <ToggleGroupItem value="added">Ý bổ sung</ToggleGroupItem>
-        </ToggleGroup>
-        <span className="text-muted-foreground text-[13px]">Bấm một thẻ để làm nổi các mũi tên của nó. Esc để bỏ chọn.</span>
+        <span className="text-muted-foreground text-[13px]">Bấm một thẻ để làm nổi các mũi tên của nó. Bấm ra ngoài hoặc Esc để bỏ chọn.</span>
       </div>
 
       <div className="bg-card rounded-2xl border pt-5 pb-7 max-[1080px]:border-0 max-[1080px]:bg-transparent max-[1080px]:p-0">
@@ -409,7 +394,6 @@ function PhaseRow({ phase, children }: { phase: (typeof PHASES)[number]; childre
       >
         <span className="text-muted-foreground font-mono text-xs font-semibold">GĐ {phase.n}</span>
         <h2 className="text-[17px] leading-snug font-bold">{phase.title}</h2>
-        <span className="text-muted-foreground text-[12.5px] tabular-nums">{phase.time}</span>
         {phase.gate && (
           <span className="text-destructive mt-auto flex items-baseline gap-[7px] pt-3.5 text-xs leading-snug font-semibold max-[1080px]:mt-1 max-[1080px]:pt-0">
             <i className="size-2 shrink-0 -translate-y-px rotate-45 bg-current" />
@@ -462,7 +446,6 @@ function RoadmapCardView({
       className={cn(
         "min-w-0 cursor-pointer gap-[7px] rounded-[9px] border bg-[var(--lane-card)] px-[13px] py-[11px] shadow-sm transition-[opacity,box-shadow,border-color] duration-200 outline-none motion-reduce:transition-none",
         "border-[var(--lane-line)] focus-visible:ring-2 focus-visible:ring-foreground focus-visible:ring-offset-2",
-        card.added && "border-[1.5px] border-dashed",
         (isFocus || isLinked) && "border-foreground border-solid",
         isFocus && "ring-foreground ring-2",
         dim && "opacity-25",
@@ -470,7 +453,6 @@ function RoadmapCardView({
     >
       <div className="flex flex-wrap items-center gap-2">
         <Badge className="rounded-[5px] bg-[var(--lane)] px-[7px] font-mono text-xs font-semibold text-white">{card.id}</Badge>
-        {card.added && <span className="text-muted-foreground text-[10.5px] font-semibold tracking-wide uppercase">Bổ sung</span>}
         {card.early && <span className="text-destructive text-[10.5px] font-semibold">{card.early}</span>}
       </div>
       <h3 className="text-sm leading-snug font-bold">{card.title}</h3>
