@@ -29,6 +29,9 @@ Ticket, email, kịch bản đóng vai, tư liệu mini-app. Đọc [03-mo-phong
 ## 5. Nhật ký triển khai demo
 [05-nhat-ky-trien-khai-demo.md](05-nhat-ky-trien-khai-demo.md) – tiến độ đưa demo lên domain qua Cloudflare Tunnel, chạy model local (Qwen3-4B) cho chat và RAG, vấn đề còn tồn tại, cách chạy lại.
 
+## 6. Kế hoạch tool tương lai
+[09-ke-hoach-tools-van-ban.md](09-ke-hoach-tools-van-ban.md) – 4 tool xử lý văn bản: soạn văn bản hành chính (NĐ 30), dịch giữ định dạng có glossary, trích xuất hoá đơn/hợp đồng ra Excel, so sánh phiên bản văn bản. Chưa làm.
+
 ## Gợi ý dùng theo ngày
 
 | Ngày | Đọc | Dữ liệu | Mô phỏng |
