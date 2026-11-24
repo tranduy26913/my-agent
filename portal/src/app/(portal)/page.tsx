@@ -7,7 +7,7 @@ import { getMe } from "@/lib/me.server";
 import { hasAnyRole, ROLE_ADMIN } from "@/lib/me";
 import { CHAT_URL, GROUP_LABEL, NAV, type NavGroup } from "@/shell/nav";
 
-const SHORTCUT_GROUPS: NavGroup[] = ["tools", "admin"];
+const SHORTCUT_GROUPS: NavGroup[] = ["tools", "gateway", "admin"];
 
 /** Tên gọi thân mật: từ cuối của họ tên ("Lê Thị Bình" -> "Bình"). */
 function firstName(full: string) {
@@ -67,7 +67,7 @@ export default async function HomePage() {
       </div>
 
       {SHORTCUT_GROUPS.map((group) => {
-        const items = group === "tools" ? tools : admin;
+        const items = visible(group);
         if (items.length === 0) return null;
         return (
           <section key={group} aria-labelledby={`group-${group}`}>

@@ -3,19 +3,23 @@ import {
   BookUser,
   CalendarDays,
   FileText,
+  Gauge,
   House,
+  KeyRound,
   Library,
   Mic,
   NotebookText,
   ScanText,
   ScrollText,
   Search,
+  Server,
+  UserCog,
   Users,
-  Waypoints,
+  Plug,
   type LucideIcon,
 } from "lucide-react";
 
-export type NavGroup = "main" | "tools" | "admin";
+export type NavGroup = "main" | "gateway" | "tools" | "admin";
 
 export interface NavItem {
   href: string;
@@ -39,6 +43,13 @@ export interface NavItem {
 export const NAV: NavItem[] = [
   { href: "/", label: "Trang chủ", icon: House, group: "main", description: "Lối tắt tới các công cụ.", ready: true },
 
+  { href: "/gateway/keys", label: "Quản lý keys", icon: KeyRound, group: "gateway", description: "Tạo, xem và thu hồi khoá API của bạn.", ready: true },
+  { href: "/gateway/providers", label: "Provider & Account", icon: Plug, group: "gateway", description: "Các nhà cung cấp AI và tài khoản bạn được dùng.", ready: true },
+  { href: "/gateway/usage", label: "Usage & Quota", icon: Gauge, group: "gateway", description: "Lượng dùng và hạn mức còn lại.", ready: true },
+  { href: "/gateway/analytics", label: "Analytics", icon: BarChart3, group: "gateway", description: "Thống kê lượt gọi, token, chi phí, độ trễ.", ready: true },
+  { href: "/gateway/admin/providers", label: "Quản lý Provider", icon: Server, group: "gateway", roles: ["admin"], description: "Thêm, sửa, bật/tắt nhà cung cấp AI.", ready: true },
+  { href: "/gateway/admin/accounts", label: "Quản lý Account", icon: UserCog, group: "gateway", roles: ["admin"], description: "Quản lý tài khoản AI, hạn mức, gán người dùng.", ready: true },
+
   { href: "/tools/tra-cuu", label: "Tra cứu", icon: Search, group: "tools", description: "Hỏi đáp về quy chế, có trích dẫn nguồn.", ready: true },
   { href: "/tools/van-ban", label: "Văn bản", icon: FileText, group: "tools", description: "Duyệt các văn bản bạn được xem.", ready: true, hidden: true },
   { href: "/tools/nghi-phep", label: "Nghỉ phép", icon: CalendarDays, group: "tools", description: "Số ngày phép còn lại và đơn nghỉ.", ready: true, hidden: true },
@@ -50,13 +61,13 @@ export const NAV: NavItem[] = [
 
   { href: "/admin/kb", label: "Kho tri thức", icon: Library, group: "admin", roles: ["admin"], description: "Nạp, kiểm tra và phân quyền tài liệu.", ready: true },
   { href: "/admin/users", label: "Tài khoản", icon: Users, group: "admin", roles: ["admin"], description: "Tạo, khoá, đặt lại mật khẩu.", ready: true },
-  { href: "/admin/gateway", label: "Gateway AI", icon: Waypoints, group: "admin", roles: ["admin"], description: "Quản lý tài khoản AI, khoá API và hạn mức qua một cổng chung.", ready: false },
   { href: "/admin/audit", label: "Nhật ký", icon: ScrollText, group: "admin", roles: ["admin"], description: "Ai đã làm gì, lúc nào.", ready: true },
   { href: "/admin/usage", label: "Chi phí", icon: BarChart3, group: "admin", roles: ["admin"], description: "Lượt gọi và chi phí theo người, theo model.", ready: true },
 ];
 
 export const GROUP_LABEL: Record<NavGroup, string | null> = {
   main: null,
+  gateway: "Gateway AI",
   tools: "Công cụ",
   admin: "Quản trị",
 };

@@ -20,7 +20,7 @@ import { hasAnyRole } from "@/lib/me";
 import { useMe } from "./me-context";
 import { CHAT_URL, GROUP_LABEL, NAV, findNavItem, type NavGroup } from "./nav";
 
-const GROUPS: NavGroup[] = ["main", "tools", "admin"];
+const GROUPS: NavGroup[] = ["main", "tools", "gateway", "admin"];
 
 /** Mục menu: cao 40px, chữ mờ, rê chuột nền nhạt; mục đang mở nền xanh nhạt, chữ xanh đậm. */
 const NAV_BUTTON =

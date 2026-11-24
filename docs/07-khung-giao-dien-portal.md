@@ -262,9 +262,18 @@ Tạm thời chưa dùng ba trang **Văn bản** (`/tools/van-ban`), **Nghỉ ph
 - **Không xoá gì:** trang, feature, API backend (`/api/hr/*`, thư viện văn bản) và quyền vẫn nguyên; vào bằng đường dẫn trực tiếp vẫn được, tiêu đề header vẫn đúng.
 - **Bật lại:** xoá `hidden: true` ở dòng tương ứng trong `nav.ts`.
 
-## 12. Mục Gateway AI `/admin/gateway` (2026-11-24)
+## 12. Nhóm Gateway AI `/gateway/*` (2026-11-24)
 
-Thêm mục **Gateway AI** vào nhóm Quản trị (chỉ admin) để sau này xây cổng quản lý các tài khoản AI (nhà cung cấp, khoá API, hạn mức, định tuyến model).
+Nhóm menu **Gateway AI** nằm ngay dưới nhóm Công cụ (trên nhóm Quản trị), để sau này xây cổng quản lý các tài khoản AI (nhà cung cấp, khoá API, hạn mức, định tuyến model). Mới có **giao diện tạm**: dữ liệu minh hoạ trong `features/gateway/mock.ts`, nút chưa gắn sự kiện, chưa gọi API, mỗi trang có dòng nhắc "giao diện tạm".
 
-- Hiện chỉ có **khung**: dòng trong `nav.ts` (`ready: false`) và `app/(portal)/admin/gateway/page.tsx` hiển thị `ComingSoon`. Quyền chặn ở `admin/layout.tsx`.
-- **Chưa có:** backend, dữ liệu, giao diện chi tiết. Khi làm: tạo feature `features/gateway`, adapter `host/`, API `/api/gateway/*`, rồi đổi `ready: true` và thay `ComingSoon`.
+| Đường dẫn | Mục | Ai thấy |
+|---|---|---|
+| `/gateway/keys` | Quản lý keys (bảng key, tạo/sao chép/thu hồi) | mọi người |
+| `/gateway/providers` | Provider & Account (thẻ provider + account) | mọi người |
+| `/gateway/usage` | Usage & Quota (thanh hạn mức) | mọi người |
+| `/gateway/analytics` | Analytics (số liệu, biểu đồ cột, bảng theo model) | mọi người |
+| `/gateway/admin/providers` | Quản lý Provider (thêm/sửa/bật tắt) | admin |
+| `/gateway/admin/accounts` | Quản lý Account (hạn mức, gán người dùng) | admin |
+
+- Thêm vào `NAV` (`nav.ts`) với `group: "gateway"`; hai mục admin có `roles: ["admin"]`. Quyền thật chặn ở `app/(portal)/gateway/admin/layout.tsx`.
+- **Chưa có:** backend, dữ liệu thật, sự kiện. Khi làm: API `/api/gateway/*`, thay `mock.ts` bằng React Query (theo mẫu các feature khác), gắn hộp thoại tạo/sửa, rồi gỡ `MockNotice`.
