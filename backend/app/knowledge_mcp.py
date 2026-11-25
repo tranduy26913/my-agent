@@ -28,7 +28,8 @@ mcp = MCPServer(
     name="knowledge-mcp",
     instructions=(
         "Tra cứu quy chế, quy trình, chính sách, hướng dẫn nội bộ của Công ty A (CTA) bằng ask_knowledge, "
-        "và hỏi số liệu nghỉ phép (số dư phép, đơn nghỉ) bằng query_data. "
+        "hỏi số liệu nghỉ phép (số dư phép, đơn nghỉ) bằng query_data, "
+        "và phân loại email/ticket kèm soạn nháp trả lời bằng triage_message. "
         "Kết quả đã được lọc theo quyền của người đang chat."
     ),
 )
@@ -160,6 +161,65 @@ async def query_data(question: str, ctx: Context) -> str:
         return f"Từ chối truy cập: {e}"
     # Gọi LLM local + DB là việc đồng bộ -> chạy trong thread để không chặn event loop
     return await anyio.to_thread.run_sync(_query_data_sync, email, " ".join(question.split())[:500])
+
+
+def render_triage(r) -> str:
+    """TriageResult -> văn bản cho model chat trình bày lại. Luôn nhắc đây là NHÁP chưa gửi."""
+    if r.status == "blocked":
+        return f"Không xử lý được: {r.error}"
+    if r.status == "failed":
+        return f"Không phân loại được: {r.error}"
+    parts = [
+        f"Loại: {r.loai_ten} · Ưu tiên: {r.uu_tien_ten} (phản hồi đầu tiên trong {r.sla_gio} giờ làm việc) · "
+        f"Chuyển: {r.phong_ten}",
+        f"Tóm tắt: {r.tom_tat}",
+    ]
+    parts += r.uu_tien_ly_do
+    if r.draft:
+        d = r.draft
+        parts.append(f"BẢN NHÁP (chưa gửi, người dùng phải đọc và sửa)\nTiêu đề: {d.tieu_de}\n\n{d.noi_dung}")
+        if d.thieu_thong_tin:
+            parts.append("Cần hỏi lại người gửi: " + "; ".join(d.thieu_thong_tin))
+    elif r.soan == "khong":
+        parts.append("Loại này không cần soạn trả lời.")
+    if r.review_reasons:
+        parts.append("Cần kiểm tra lại: " + "; ".join(r.review_reasons))
+    return "\n\n".join(parts)
+
+
+def _triage_sync(email: str, subject: str, body: str) -> str:
+    from app.triage.generate import LlmUnavailable
+    from app.triage.service import TriageInput, triage_message
+
+    with SessionLocal() as db:
+        p = load_principal(db, email)
+        if p is None:
+            return "Tài khoản của bạn chưa có trong danh bạ nhân sự CTA nên không dùng được công cụ này."
+        if not p.active:
+            return "Tài khoản nhân sự của bạn không còn hoạt động nên không dùng được công cụ này."
+        try:
+            return render_triage(triage_message(db, p, TriageInput(subject=subject, body=body)))
+        except LlmUnavailable as e:
+            return f"Công cụ phân loại chưa được bật: {e}"
+
+
+@mcp.tool()
+async def triage_message(body: str, ctx: Context, subject: str = "") -> str:
+    """Phân loại một email hoặc ticket đến (loại, mức ưu tiên, phòng nên xử lý) và soạn NHÁP thư trả lời. Dùng khi
+    người dùng dán một email/ticket và nhờ "phân loại", "xem thư này của ai xử lý", "soạn giúp thư trả lời".
+    KHÔNG gửi thư và không tạo ticket. Khi trình bày lại: nói rõ đây là bản nháp, giữ nguyên các dòng trích dẫn
+    nguồn và mục "Cần kiểm tra lại", không tự thêm con số hay cam kết nào vào nháp.
+
+    Args:
+        body: toàn bộ nội dung email hoặc ticket, chép nguyên văn.
+        subject: tiêu đề (bỏ trống nếu không có).
+    """
+    try:
+        email = _authenticate(ctx)
+    except PermissionError as e:
+        log.warning("%s", e)
+        return f"Từ chối truy cập: {e}"
+    return await anyio.to_thread.run_sync(_triage_sync, email, " ".join(subject.split())[:300], body[:20_000])
 
 
 @mcp.tool()

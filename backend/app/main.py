@@ -15,7 +15,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from app.api import admin, admin_users, ask, health, hr, kb, library, me, ocr, prompts, stt, text2sql
+from app.api import admin, admin_users, ask, health, hr, kb, library, me, ocr, prompts, stt, text2sql, triage
 from app.ocr import jobs
 from app.prompts import service as prompt_service
 from app.stt import jobs as stt_jobs
@@ -45,6 +45,7 @@ def create_app() -> FastAPI:
     app.include_router(hr.router, prefix="/api/hr")
     app.include_router(prompts.router, prefix="/api/prompts")
     app.include_router(text2sql.router, prefix="/api/data")
+    app.include_router(triage.router, prefix="/api/triage")
     app.include_router(admin.router, prefix="/api/admin")
     app.include_router(admin_users.router, prefix="/api/admin")
     # Router nghiệp vụ khác thêm ở đây, mỗi cái một dòng.

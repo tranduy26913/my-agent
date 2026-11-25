@@ -8,6 +8,7 @@ import {
   House,
   KeyRound,
   Library,
+  MailCheck,
   Mic,
   NotebookText,
   ScanText,
@@ -56,6 +57,7 @@ export const NAV: NavItem[] = [
   { href: "/tools/nghi-phep", label: "Nghỉ phép", icon: CalendarDays, group: "tools", description: "Số ngày phép còn lại và đơn nghỉ.", ready: true, hidden: true },
   { href: "/tools/danh-ba", label: "Danh bạ", icon: BookUser, group: "tools", description: "Tìm đồng nghiệp theo tên, phòng ban.", ready: true, hidden: true },
   { href: "/tools/hoi-du-lieu", label: "Hỏi dữ liệu", icon: ChartColumn, group: "tools", description: "Hỏi số liệu phép, đơn nghỉ bằng tiếng Việt.", ready: true },
+  { href: "/tools/phan-loai", label: "Phân loại thư", icon: MailCheck, group: "tools", description: "Phân loại email, ticket và soạn nháp trả lời.", ready: true },
   { href: "/tools/ocr", label: "OCR", icon: ScanText, group: "tools", description: "Lấy văn bản từ ảnh hoặc PDF.", ready: true },
 
   { href: "/tools/ghi-am", label: "Ghi âm", icon: Mic, group: "tools", description: "Chuyển ghi âm cuộc họp thành văn bản.", ready: true },

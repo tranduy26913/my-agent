@@ -52,6 +52,8 @@ class LocalClient:
         # Phòng khi model bọc JSON trong ```json ... ```
         text = re.sub(r"^```(?:json)?\s*|\s*```$", "", text)
         u = data.get("usage") or {}
-        return json.loads(text), Usage(
+        # strict=False: model nhỏ hay chèn ký tự xuống dòng thô vào giữa chuỗi (nhất là khi chép lại câu trích có
+        # dấu ngoặc kép); chặt chẽ ở đây chỉ làm hỏng cả câu trả lời, schema đã đảm bảo cấu trúc.
+        return json.loads(text, strict=False), Usage(
             input_tokens=u.get("prompt_tokens", 0), output_tokens=u.get("completion_tokens", 0)
         )

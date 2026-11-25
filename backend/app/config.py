@@ -103,6 +103,13 @@ class Settings(BaseSettings):
     text2sql_max_tokens: int = 600  # một câu SQL + giả định; tóm tắt 1-3 câu
     text2sql_max_attempts: int = 3  # lần đầu + 2 lần sửa lỗi
 
+    # --- Phân loại ticket/email và soạn nháp trả lời (docs/11) ---
+    # local = model trên máy (mặc định: email/ticket chứa tên, số tài khoản, chuyện lương) | claude = chỉ khi chủ
+    # động bật; khi đó nội dung nhạy cảm bị chặn không gửi đi (CTA-CS-007 Điều 5).
+    triage_llm: str = "local"
+    triage_max_tokens: int = 700
+    triage_max_chars: int = 6000  # cắt phần thân gửi cho LLM (ngữ cảnh model nhỏ ngắn)
+
     # --- Knowledge base (knowledge-mcp) ---
     kb_dir: str = "../data/knowledge"
     # /api/kb: bản gốc tài liệu upload (<sha256>.<đuôi>), cần cho reindex. Tương đối theo thư mục chạy.

@@ -32,6 +32,8 @@ Ticket, email, kịch bản đóng vai, tư liệu mini-app. Đọc [03-mo-phong
 ## 6. Kế hoạch tool tương lai
 [09-ke-hoach-tools-van-ban.md](09-ke-hoach-tools-van-ban.md) – 4 tool xử lý văn bản: soạn văn bản hành chính (NĐ 30), dịch giữ định dạng có glossary, trích xuất hoá đơn/hợp đồng ra Excel, so sánh phiên bản văn bản. Chưa làm.
 
+[11-phan-loai-ticket-va-soan-nhap.md](11-phan-loai-ticket-va-soan-nhap.md) – tool Phân loại ticket/email và soạn nháp trả lời: LLM chỉ đề xuất loại, mức ưu tiên và phòng do bảng quy tắc quyết định, nháp được code kiểm số/nguồn/lời hứa, model local mặc định. Đã code, có số đo, chưa lên demo.
+
 [10-ke-hoach-text-to-sql.md](10-ke-hoach-text-to-sql.md) – tool Hỏi dữ liệu (Text-to-SQL) trên dữ liệu nhân sự và dự án: chặn quyền bằng Postgres RLS dùng lại ma trận ADR-003, kiểm SQL bằng sqlglot, báo phạm vi cho người dùng, bộ eval độ chính xác và phân quyền. Chưa làm.
 
 ## Gợi ý dùng theo ngày

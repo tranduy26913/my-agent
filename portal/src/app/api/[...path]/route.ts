@@ -32,6 +32,8 @@ const ROUTES: Rule[] = [
   { path: "hr", methods: ["GET"] },
   // Hỏi dữ liệu (Text-to-SQL, ADR-008): mọi nhân viên; Postgres RLS lọc dữ liệu theo người gọi. Chỉ đọc.
   { path: "data", methods: ["GET", "POST"] },
+  // Phân loại ticket/email + soạn nháp trả lời: mọi nhân viên. Không gửi thư, không ghi dữ liệu nghiệp vụ nào.
+  { path: "triage", methods: ["GET", "POST"] },
   // Thư viện prompt: mọi nhân viên xem và thêm; backend kiểm quyền sửa/xoá (người tạo hoặc admin).
   { path: "prompts", methods: ["GET", "POST", "PUT", "DELETE"] },
   // OCR: mọi người đã đăng nhập; backend kiểm tra nhân viên và chỉ cho xem job của chính mình.

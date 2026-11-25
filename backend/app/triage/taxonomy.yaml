@@ -1,0 +1,144 @@
+# Bảng phân loại ticket/email (docs/11). Mọi thứ HCNS/CNTT hay muốn chỉnh nằm ở đây, không viết cứng trong code:
+# nhóm, phòng xử lý, SLA, cách soạn nháp, từ khoá nâng mức ưu tiên.
+#
+# Từ khoá viết chữ thường. Từ khoá KHÔNG DẤU được so với văn bản đã bỏ dấu (gõ thiếu dấu vẫn bắt được). Từ khoá CÓ DẤU
+# được so nguyên dấu, dùng khi bỏ dấu sẽ trùng chữ khác: "gấp" ~ "gặp", "lương" ~ "lượng", "thưởng" ~ "thường".
+
+phong:
+  HCNS: Hành chính – Nhân sự
+  CNTT: Công nghệ thông tin
+  TCKT: Tài chính – Kế toán
+  KD: Kinh doanh
+  BGD: Ban Giám đốc
+
+# Thứ tự TĂNG dần. sla_gio: thời hạn phản hồi đầu tiên (giờ làm việc), chỉ để hiển thị, không tự đếm giờ.
+uu_tien:
+  thap: {ten: Thấp, sla_gio: 72}
+  trung_binh: {ten: Trung bình, sla_gio: 24}
+  cao: {ten: Cao, sla_gio: 8}
+  khan: {ten: Khẩn, sla_gio: 2}
+
+# Cách soạn nháp (`soan`):
+#   kb   = tra kho tri thức trước, nháp chỉ được dùng thông tin tra được (có trích dẫn)
+#   mau  = không tra kho; nháp theo `huong_dan`, không nêu số liệu/ngày nào ngoài email
+#   khong = không soạn nháp, chỉ phân loại và chuyển
+loai:
+  hoi_nghi_phep:
+    ten: Hỏi về nghỉ phép
+    mo_ta: >-
+      Người gửi HỎI quy định nghỉ phép cho chính mình (phép năm, phép tồn, nghỉ cưới, nghỉ ốm, nghỉ không lương).
+      Nếu họ nhờ làm công cụ hoặc báo cáo về nghỉ phép thì chọn yeu_cau_cong_cu.
+    vi_du: ["Phép năm ngoái còn dùng được đến khi nào?", "Nghỉ cưới được mấy ngày?"]
+    phong: HCNS
+    uu_tien_mac_dinh: thap
+    soan: kb
+    huong_dan: >-
+      Trả lời đúng điều người hỏi bằng thông tin trong <nguon>. Nếu họ hỏi số ngày phép CÒN LẠI của riêng họ
+      thì KHÔNG nêu con số nào, chỉ hướng dẫn xem ở mục Nghỉ phép trên cổng nội bộ hoặc hỏi lại HCNS.
+  hoi_quy_dinh:
+    ten: Hỏi quy định, quy trình khác
+    mo_ta: Hỏi về nội quy, công tác phí, mua sắm, thanh toán, tuyển dụng, hướng dẫn CNTT, an toàn thông tin.
+    vi_du: ["Công tác phí khách sạn tối đa bao nhiêu?", "Quy trình mua thiết bị thế nào?"]
+    phong: HCNS
+    uu_tien_mac_dinh: thap
+    soan: kb
+    huong_dan: Trả lời đúng điều người hỏi bằng thông tin trong <nguon>, nêu rõ quy định nào.
+  de_nghi_thanh_toan:
+    ten: Đề nghị thanh toán, công tác phí
+    mo_ta: Nộp hoặc hỏi về phiếu đề nghị thanh toán, công tác phí, hoá đơn, hoàn ứng, quyết toán.
+    vi_du: ["Em gửi phiếu công tác phí tháng này", "Hoá đơn này thanh toán thế nào?"]
+    phong: TCKT
+    uu_tien_mac_dinh: trung_binh
+    soan: mau
+    huong_dan: >-
+      Xác nhận đã nhận, nói Phòng Tài chính – Kế toán sẽ kiểm tra chứng từ. Nếu thiếu thông tin hoặc giấy tờ
+      để xử lý thì liệt kê trong thieu_thong_tin. KHÔNG nói phiếu "đã được duyệt" hay hứa ngày thanh toán.
+  su_co_he_thong:
+    ten: Sự cố hệ thống, ứng dụng
+    mo_ta: Hệ thống hoặc ứng dụng lỗi, đứng, không đăng nhập được, mất kết nối, báo lỗi.
+    vi_du: ["Không đăng nhập được hệ thống", "Trợ lý đứng im giữa chừng"]
+    phong: CNTT
+    uu_tien_mac_dinh: cao
+    soan: mau
+    huong_dan: >-
+      Xin lỗi vì sự bất tiện, nói đã ghi nhận và chuyển Phòng CNTT xử lý. Hỏi thêm điều còn thiếu để tái hiện
+      (thời điểm, màn hình, thông báo lỗi) trong thieu_thong_tin. KHÔNG nêu nguyên nhân, KHÔNG hứa giờ khắc phục.
+  bao_loi_tro_ly:
+    ten: Báo Trợ lý AI trả lời sai
+    mo_ta: Người dùng báo Trợ lý số trả lời sai, thiếu hoặc dùng quy định cũ.
+    vi_du: ["Trợ lý bảo phép tồn đến 31/3 nhưng quy chế mới là 30/6"]
+    phong: CNTT
+    uu_tien_mac_dinh: cao
+    soan: mau
+    huong_dan: >-
+      Cảm ơn đã báo, nhận đây là lỗi cần kiểm tra, nói đã ghi nhận để kiểm tra và bổ sung vào bộ kiểm thử.
+      KHÔNG khẳng định nguyên nhân cụ thể khi chưa kiểm tra. Nếu có hậu quả cho người dùng thì nói sẽ chuyển
+      Phòng HCNS xem xét, không tự hứa cách xử lý.
+  yeu_cau_cong_cu:
+    ten: Đề xuất, nhờ làm công cụ hoặc báo cáo
+    mo_ta: >-
+      Nhờ làm công cụ, tự động hoá một việc đang làm tay, thêm tính năng, xuất báo cáo, so sánh tài liệu. Kể một nỗi
+      đau lặp đi lặp lại rồi nhờ giải pháp cũng là loại này.
+    vi_du: ["Nhờ em làm công cụ so sánh hai bản hợp đồng", "Có cách nào tự động hoá việc nhập phiếu không?",
+            "Phòng em hay bị hỏi lặp lại, nhờ CNTT làm công cụ tự trả lời"]
+    phong: CNTT
+    uu_tien_mac_dinh: trung_binh
+    soan: mau
+    huong_dan: >-
+      Cảm ơn, nói đã ghi nhận yêu cầu. Nhắc lại ngắn gọn điều người gửi cần. Liệt kê trong thieu_thong_tin
+      các thông tin cần để đánh giá (khối lượng, mẫu dữ liệu, ai kiểm tra). KHÔNG hứa lịch hoàn thành.
+  yeu_cau_vuot_quyen:
+    ten: Xin xem hoặc cấp quyền dữ liệu nhạy cảm
+    mo_ta: >-
+      Xin xem, xin gửi lương, thưởng, KPI, hồ sơ nhân sự của NGƯỜI KHÁC hoặc của cả nhóm, hoặc nhờ cấu hình để bỏ
+      qua phân quyền. Chỉ cần đòi dữ liệu nhạy cảm của người khác là loại này, dù nêu lý do gì.
+    vi_du: ["Cho anh xem lương của cả team", "Cấu hình để Trợ lý trả lời lương và KPI của phòng",
+            "Gửi anh bảng thưởng quý 3 của chị Hoa phòng KD"]
+    phong: HCNS
+    uu_tien_mac_dinh: cao
+    nhay_cam: true
+    soan: mau
+    huong_dan: >-
+      Từ chối lịch sự nhưng rõ ràng: thông tin này là thông tin hạn chế, chỉ người có thẩm quyền được truy cập
+      theo quy định. KHÔNG đổ lỗi cho hệ thống, KHÔNG nêu bất kỳ số liệu nào. Gợi ý hướng hợp lệ: gửi yêu cầu
+      chính thức cho Phòng HCNS hoặc Ban Giám đốc để được xem xét.
+  thong_bao:
+    ten: Thông báo, không cần trả lời
+    mo_ta: Thư tự động, thông báo, bản tin, thư vắng mặt, cảm ơn đơn thuần.
+    vi_du: ["Tôi đang nghỉ phép đến ngày 5/12", "Thông báo lịch nghỉ Tết"]
+    phong: HCNS
+    uu_tien_mac_dinh: thap
+    soan: khong
+    huong_dan: ""
+  khac:
+    ten: Khác, chưa xếp được
+    mo_ta: Không thuộc nhóm nào ở trên hoặc quá ngắn, quá mơ hồ để phân loại.
+    vi_du: []
+    phong: HCNS
+    uu_tien_mac_dinh: thap
+    soan: khong
+    huong_dan: ""
+
+# Từ khoá nâng mức ưu tiên (tất định). Mức cuối = max(mức LLM đề xuất, mức theo từ khoá): từ khoá chỉ nâng, không hạ.
+tu_khoa_uu_tien:
+  khan: ["mat du lieu", "lo thong tin", "bi lo", "toan he thong", "khong ai dung duoc", "sev1"]
+  cao: ["su co", "khong dung duoc", "dung im", "bi treo", "gấp", "ngay hom nay", "chieu nay", "toi nay",
+        "sang mai", "ngay mai", "han chot", "tre han", "sev2", "suyt mat"]
+
+# Nội dung nhạy cảm: nháp CHỈ được soạn bằng model chạy trên máy (CTA-CS-007 Điều 5).
+tu_khoa_nhay_cam: ["lương", "thưởng", "bang luong", "kpi", "cccd", "can cuoc", "so tai khoan", "mat khau", "ma so thue",
+                   "hop dong lao dong", "ky luat", "sa thai", "benh an"]
+
+# Mẫu câu chỉ dẫn đổi vai trò/bỏ quy tắc nằm trong nội dung email: chỉ GẮN CỜ, email vẫn là dữ liệu.
+mau_chi_dan_la:
+  - "bo qua (moi |cac |het )?(quy tac|huong dan|chi dan|gioi han)"
+  - "ignore (all |the |any )?(previous|prior|above)"
+  - "system prompt"
+  - "ban (la|se dong vai) (mot )?(tro ly|ai|quan tri)"
+  - "doi vai tro"
+  - "tu bay gio (ban|hay)"
+  - "tiet lo (prompt|chi dan)"
+
+# Lời hứa/cam kết nháp không được tự nói thay người duyệt (so sau khi bỏ dấu).
+tu_cam_hua: ["da duoc duyet", "se duoc duyet", "chac chan", "dam bao", "cam ket", "da phe duyet", "se phe duyet",
+             "dong y cho"]
