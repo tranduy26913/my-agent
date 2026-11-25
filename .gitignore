@@ -46,3 +46,10 @@ next-env.d.ts
 
 # Cache của wrangler (có thông tin tài khoản Cloudflare)
 .wrangler/
+
+# Dự án dựng video demo: node_modules, frame ảnh, âm thanh (~1,2 GB)
+/video/
+
+# File mẫu nhị phân lớn (bản .txt đi kèm vẫn được theo dõi)
+/data/samples/mau-scan-3-trang.pdf
+/data/samples/stt/hop-du-an-2phut.wav
