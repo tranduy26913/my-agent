@@ -157,3 +157,9 @@
   --sidebar-border: #223046;
   --sidebar-ring: #6bb8ff;
 }
+
+/* Thanh quét chạy dọc ảnh phiếu trong lúc đọc (trang OCR, tab Phiếu công tác phí) */
+@keyframes ocr-scan {
+  from { top: -3rem; }
+  to { top: 100%; }
+}

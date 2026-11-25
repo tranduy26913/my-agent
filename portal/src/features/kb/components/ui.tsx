@@ -13,7 +13,7 @@ export function StatusBadge({ status, className }: { status: DocStatus; classNam
   const meta = STATUS_META[status];
   return (
     <Badge variant="secondary" className={cn(meta.cls, className)}>
-      {status === "processing" ? <Spinner className="size-3 motion-reduce:animate-none" aria-label="Đang xử lý" /> : null}
+      {status === "processing" ? <Spinner className="size-3" aria-label="Đang xử lý" /> : null}
       {meta.label}
     </Badge>
   );

@@ -192,7 +192,7 @@ export function LookupPage({ api }: { api: LookupApi }) {
                   </span>
                 ) : null}
                 <Button type="submit" size="lg" disabled={!canSend} className="h-10 px-4">
-                  {ask.isPending ? <Spinner className="motion-reduce:animate-none" /> : <Send />}
+                  {ask.isPending ? <Spinner /> : <Send />}
                   Hỏi
                 </Button>
               </div>
@@ -220,7 +220,7 @@ export function LookupPage({ api }: { api: LookupApi }) {
           <CardContent className="grid gap-3">
             <p className="text-sm font-medium">{ask.variables?.question}</p>
             <p className="flex items-center gap-2 text-sm text-muted-foreground">
-              <Spinner className="motion-reduce:animate-none" />
+              <Spinner />
               Đang tra cứu tài liệu… {waited > 0 ? `${waited} giây` : null}
               {waited >= 15 ? " (lần đầu có thể mất khoảng một phút)" : null}
             </p>

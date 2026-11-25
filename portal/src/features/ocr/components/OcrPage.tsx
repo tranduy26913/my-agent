@@ -135,7 +135,7 @@ function TextPanel({ api }: { api: OcrApi }) {
                 />
               </div>
               <Button type="submit" size="lg" disabled={!file || busy} className="ml-auto h-10 px-4">
-                {busy ? <Spinner className="motion-reduce:animate-none" /> : <ScanText />}
+                {busy ? <Spinner /> : <ScanText />}
                 Đọc chữ
               </Button>
             </div>
@@ -155,7 +155,7 @@ function TextPanel({ api }: { api: OcrApi }) {
         <Card aria-live="polite" aria-busy>
           <CardContent>
             <p className="flex items-center gap-2 text-sm text-muted-foreground">
-              <Spinner className="motion-reduce:animate-none" />
+              <Spinner />
               Đang đọc ảnh… thường mất vài giây.
             </p>
           </CardContent>
@@ -166,7 +166,7 @@ function TextPanel({ api }: { api: OcrApi }) {
         <Card aria-live="polite" aria-busy>
           <CardContent>
             <p className="flex items-center gap-2 text-sm text-muted-foreground">
-              <Spinner className="motion-reduce:animate-none" />
+              <Spinner />
               Đang tải PDF lên…
             </p>
           </CardContent>

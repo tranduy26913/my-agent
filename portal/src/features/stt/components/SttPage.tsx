@@ -137,7 +137,7 @@ function JobList({
                 <ItemContent>
                   <ItemTitle className="flex-wrap">
                     <Badge variant={s.variant}>
-                      {isActive(j.status) ? <Spinner className="motion-reduce:animate-none" data-icon="inline-start" /> : null}
+                      {isActive(j.status) ? <Spinner data-icon="inline-start" /> : null}
                       {s.label}
                     </Badge>
                     <span className="tabular-nums">{j.durationS > 0 ? `${fmtClock(j.durationS)} âm thanh` : "Chưa biết thời lượng"}</span>
@@ -155,7 +155,7 @@ function JobList({
                     </Button>
                   ) : null}
                   <Button type="button" variant="ghost" size="icon-sm" aria-label="Xoá job" disabled={deletingId === j.id} onClick={() => setConfirming(j)}>
-                    {deletingId === j.id ? <Spinner className="motion-reduce:animate-none" /> : <Trash2 />}
+                    {deletingId === j.id ? <Spinner /> : <Trash2 />}
                   </Button>
                 </ItemActions>
               </Item>
@@ -274,7 +274,7 @@ export function SttPage({ api }: { api: SttApi }) {
               </p>
             </div>
             <Button type="submit" size="lg" disabled={!file || create.isPending || engineDown} className="ml-auto h-10 px-4">
-              {create.isPending ? <Spinner className="motion-reduce:animate-none" /> : <Mic />}
+              {create.isPending ? <Spinner /> : <Mic />}
               Chuyển thành văn bản
             </Button>
           </form>
@@ -301,7 +301,7 @@ export function SttPage({ api }: { api: SttApi }) {
         <Card aria-live="polite" aria-busy>
           <CardContent>
             <p className="flex items-center gap-2 text-sm text-muted-foreground">
-              <Spinner className="motion-reduce:animate-none" />
+              <Spinner />
               Đang tải file lên… file lớn có thể mất vài phút. Đừng đóng trang.
             </p>
           </CardContent>

@@ -1,6 +1,6 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { CircleAlert, FileCheck2, Info, TriangleAlert } from "lucide-react";
+import { CircleAlert, FileCheck2, FileText, FileUp, Info, TriangleAlert } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -39,6 +39,21 @@ const errText = (e: unknown) => (e instanceof Error ? e.message : "Đã có lỗ
 function worstForLine(findings: Finding[], i: number): Severity | null {
   const mine = findings.filter((f) => f.field === `cac_khoan[${i}]`).map((f) => f.severity);
   return SEVERITY_ORDER.find((s) => mine.includes(s)) ?? null;
+}
+
+/** Nhãn ngắn ở cột "Kiểm tra" của một dòng chi phí: số tiền vượt nếu có, không thì mức nặng nhất, không có phát hiện thì "Hợp lệ". */
+function LineCheck({ findings, i }: { findings: Finding[]; i: number }) {
+  const mine = findings.filter((f) => f.field === `cac_khoan[${i}]`);
+  const worst = worstForLine(findings, i);
+  if (!worst) return <Badge variant="secondary" className="bg-success/10 text-success">Hợp lệ</Badge>;
+  const top = mine.find((f) => f.severity === worst) ?? mine[0];
+  const label = top.overAmount ? `Vượt mức ${top.overAmount.toLocaleString("vi-VN")}` : SEVERITY_META[worst].label;
+  const cls = worst === "error" ? "bg-destructive/10 text-destructive" : worst === "warning" ? "bg-warning/10 text-warning" : "";
+  return (
+    <Badge variant="secondary" className={cls} title={top.message}>
+      {label}
+    </Badge>
+  );
 }
 
 function Summary({ r }: { r: ExtractResult }) {
@@ -81,7 +96,7 @@ function FormCard({ r }: { r: ExtractResult }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Nội dung đọc được từ phiếu</CardTitle>
+        <CardTitle className="flex items-center justify-between gap-2">Kết quả trích xuất <Badge variant="secondary" className="bg-success/10 text-success">Hoàn tất</Badge></CardTitle>
         <CardDescription>
           {r.pages} trang, {r.ocrPages} trang phải OCR · {(r.ms / 1000).toLocaleString("vi-VN", { maximumFractionDigits: 1 })} giây · engine {r.engine}, mô hình {r.llmModel}
         </CardDescription>
@@ -102,7 +117,8 @@ function FormCard({ r }: { r: ExtractResult }) {
                 <TableHead className="pl-4">Khoản chi</TableHead>
                 <TableHead className="hidden w-24 sm:table-cell">Số lượng</TableHead>
                 <TableHead className="hidden w-24 md:table-cell">Hoá đơn</TableHead>
-                <TableHead className="w-32 pr-4 text-right">Thành tiền</TableHead>
+                <TableHead className="w-32 text-right">Thành tiền</TableHead>
+                <TableHead className="w-40 pr-4">Kiểm tra</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -122,7 +138,10 @@ function FormCard({ r }: { r: ExtractResult }) {
                     <TableCell className="hidden md:table-cell">
                       {l.invoice === null ? <span className="text-muted-foreground">Không rõ</span> : l.invoice ? "Có" : "Không"}
                     </TableCell>
-                    <TableCell className="pr-4 text-right tabular-nums">{money(l.amount)}</TableCell>
+                    <TableCell className="text-right tabular-nums">{money(l.amount)}</TableCell>
+                    <TableCell className="whitespace-normal pr-4">
+                      <LineCheck findings={r.findings} i={i} />
+                    </TableCell>
                   </TableRow>
                 );
               })}
@@ -144,6 +163,43 @@ function FormCard({ r }: { r: ExtractResult }) {
             ))}
           </dl>
         </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+/** Ảnh phiếu vừa nộp (chỉ xem trong trình duyệt, không gửi đi đâu khác) kèm thanh quét khi đang đọc. */
+function ScanPreview({ file, scanning }: { file: File; scanning: boolean }) {
+  const url = useMemo(() => URL.createObjectURL(file), [file]);
+  useEffect(() => () => URL.revokeObjectURL(url), [url]);
+  const isImage = file.type.startsWith("image/") && file.type !== "image/tiff";
+  return (
+    <Card className="lg:sticky lg:top-4">
+      <CardHeader>
+        <CardTitle>Tài liệu scan</CardTitle>
+      </CardHeader>
+      <CardContent className="grid gap-3">
+        <div className="relative overflow-hidden rounded-xl border bg-muted/30">
+          {isImage ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={url} alt={`Bản scan ${file.name}`} className="block max-h-[28rem] w-full object-contain object-top" />
+          ) : (
+            <div className="flex h-48 flex-col items-center justify-center gap-2 text-sm text-muted-foreground">
+              <FileText className="size-8" />
+              {file.type === "application/pdf" ? "Tệp PDF" : "Không xem trước được định dạng này"}
+            </div>
+          )}
+          {scanning ? (
+            <div
+              aria-hidden
+              className="pointer-events-none absolute inset-x-0 h-12 border-b-2 border-primary bg-gradient-to-b from-transparent to-primary/25 animate-[ocr-scan_2.4s_linear_infinite]"
+            />
+          ) : null}
+        </div>
+        <p className="flex items-center gap-1.5 break-all text-xs text-muted-foreground">
+          <FileUp className="size-3.5 shrink-0" />
+          {file.name}
+        </p>
       </CardContent>
     </Card>
   );
@@ -192,6 +248,7 @@ export function ExtractPanel({ api }: { api: OcrApi }) {
   const [file, setFile] = useState<File | null>(null);
   const [fileKey, setFileKey] = useState(0);
   const [localError, setLocalError] = useState<string | null>(null);
+  const [shown, setShown] = useState<File | null>(null);
   const run = useMutation({ mutationFn: (f: File) => api.extract(f) });
 
   function submit(e?: FormEvent) {
@@ -200,6 +257,7 @@ export function ExtractPanel({ api }: { api: OcrApi }) {
     if (file.size > MAX_MB * 1024 * 1024) return setLocalError(`File vượt giới hạn ${MAX_MB} MB.`);
     setLocalError(null);
     run.mutate(file);
+    setShown(file);
     setFile(null);
     setFileKey((k) => k + 1);
   }
@@ -227,7 +285,7 @@ export function ExtractPanel({ api }: { api: OcrApi }) {
               </p>
             </div>
             <Button type="submit" size="lg" disabled={!file || run.isPending} className="h-10 w-fit px-4">
-              {run.isPending ? <Spinner className="motion-reduce:animate-none" /> : <FileCheck2 />}
+              {run.isPending ? <Spinner /> : <FileCheck2 />}
               Đọc và kiểm tra phiếu
             </Button>
           </form>
@@ -242,23 +300,29 @@ export function ExtractPanel({ api }: { api: OcrApi }) {
         </Alert>
       ) : null}
 
-      {run.isPending ? (
-        <Card aria-live="polite" aria-busy>
-          <CardContent>
-            <p className="flex items-center gap-2 text-sm text-muted-foreground">
-              <Spinner className="motion-reduce:animate-none" />
-              Đang đọc phiếu và kiểm tra… vui lòng chờ, đừng đóng trang.
-            </p>
-          </CardContent>
-        </Card>
-      ) : null}
-
-      {run.data ? (
-        <>
-          <Summary r={run.data} />
-          <FindingsCard findings={run.data.findings} />
-          <FormCard r={run.data} />
-        </>
+      {shown ? (
+        <div className="grid items-start gap-4 lg:grid-cols-[22rem_minmax(0,1fr)]">
+          <ScanPreview file={shown} scanning={run.isPending} />
+          <div className="flex min-w-0 flex-col gap-4">
+            {run.isPending ? (
+              <Card aria-live="polite" aria-busy>
+                <CardContent>
+                  <p className="flex items-center gap-2 text-sm text-muted-foreground">
+                    <Spinner />
+                    Đang đọc phiếu và kiểm tra… vui lòng chờ, đừng đóng trang.
+                  </p>
+                </CardContent>
+              </Card>
+            ) : null}
+            {run.data ? (
+              <>
+                <FormCard r={run.data} />
+                <Summary r={run.data} />
+                <FindingsCard findings={run.data.findings} />
+              </>
+            ) : null}
+          </div>
+        </div>
       ) : null}
 
       <p className="text-center text-xs text-muted-foreground">

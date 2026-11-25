@@ -54,7 +54,7 @@ export function JobList({ jobs, selectedId, deletingId, onOpen, onDelete }: Prop
                 <ItemContent>
                   <ItemTitle className="flex-wrap">
                     <Badge variant={s.variant}>
-                      {active ? <Spinner className="motion-reduce:animate-none" data-icon="inline-start" /> : null}
+                      {active ? <Spinner  data-icon="inline-start" /> : null}
                       {s.label}
                     </Badge>
                     <span className="tabular-nums">
@@ -81,7 +81,7 @@ export function JobList({ jobs, selectedId, deletingId, onOpen, onDelete }: Prop
                     disabled={deletingId === j.id}
                     onClick={() => setConfirming(j)}
                   >
-                    {deletingId === j.id ? <Spinner className="motion-reduce:animate-none" /> : <Trash2 />}
+                    {deletingId === j.id ? <Spinner /> : <Trash2 />}
                   </Button>
                 </ItemActions>
               </Item>

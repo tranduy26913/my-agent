@@ -15,7 +15,7 @@ export interface Lane {
 
 export const LANES: Lane[] = [
   { id: "gov", title: "Quản trị & an toàn", legend: "Quản trị & an toàn (mục 3)", owner: "Ban chỉ đạo, Bảo mật, Pháp chế" },
-  { id: "people", title: "Con người & phương pháp", legend: "Con người & phương pháp (mục 1)", owner: "Phòng ban, AI Champion" },
+  { id: "people", title: "Con người & phương pháp", legend: "Con người & phương pháp (mục 1)", owner: "Phòng ban, AI Tiên phong" },
   { id: "tools", title: "Công cụ & nền tảng", legend: "Công cụ & nền tảng (mục 2)", owner: "Phòng CNTT" },
 ];
 
@@ -91,7 +91,7 @@ export const CARDS: RoadmapCard[] = [
   },
   {
     id: "1.3", lane: "people", phase: 2,
-    title: "Mỗi phòng ban cử đại diện (AI Champion)",
+    title: "Mỗi phòng ban cử đại diện (AI Tiên phong)",
     bullets: ["Học sâu, dùng thử tool, app, web do CNTT phát triển", "Ghi lại việc nào AI giúp được vào danh sách đề xuất chung", "Gửi phản hồi lỗi và yêu cầu tính năng cho CNTT"],
   },
   {
@@ -109,12 +109,12 @@ export const CARDS: RoadmapCard[] = [
   {
     id: "3.4", lane: "gov", phase: 3,
     title: "Cổng quyết định mở rộng",
-    bullets: ["Ban chỉ đạo duyệt dựa trên số liệu của 1.4", "Ví dụ tiêu chí: 60% Champion dùng hằng tuần, tiết kiệm 20% thời gian ở ít nhất 3 việc, không có sự cố với dữ liệu Mật", "Chưa đạt thì quay lại GĐ 2 với nhóm việc khác"],
+    bullets: ["Ban chỉ đạo duyệt dựa trên số liệu của 1.4", "Ví dụ tiêu chí: 60% AI Tiên phong dùng hằng tuần, tiết kiệm 20% thời gian ở ít nhất 3 việc, không có sự cố với dữ liệu Mật", "Chưa đạt thì quay lại GĐ 2 với nhóm việc khác"],
   },
   {
     id: "1.4", lane: "people", phase: 3,
     title: "Phân tích kết quả, ghi nhận mức độ hiệu quả",
-    bullets: ["Số liệu dùng thật lấy từ gateway: người dùng, tần suất, chi phí", "Khảo sát Champion: thời gian tiết kiệm, chất lượng đầu ra", "So với mốc 1.6, xếp hạng việc nào nên làm tiếp"],
+    bullets: ["Số liệu dùng thật lấy từ gateway: người dùng, tần suất, chi phí", "Khảo sát AI Tiên phong: thời gian tiết kiệm, chất lượng đầu ra", "So với mốc 1.6, xếp hạng việc nào nên làm tiếp"],
   },
   {
     id: "2.5", lane: "tools", phase: 3,
@@ -130,7 +130,7 @@ export const CARDS: RoadmapCard[] = [
   {
     id: "1.5", lane: "people", phase: 4,
     title: "Triển khai rộng rãi",
-    bullets: ["Theo đợt, mỗi đợt vài phòng ban", "Champion hướng dẫn đồng nghiệp trong phòng", "Thư viện prompt, hướng dẫn mẫu theo nghiệp vụ", "Đưa vào chương trình nhập môn nhân viên mới"],
+    bullets: ["Theo đợt, mỗi đợt vài phòng ban", "AI Tiên phong hướng dẫn đồng nghiệp trong phòng", "Thư viện prompt, hướng dẫn mẫu theo nghiệp vụ", "Đưa vào chương trình nhập môn nhân viên mới"],
   },
   {
     id: "2.3", lane: "tools", phase: 4,
@@ -146,7 +146,7 @@ export const CARDS: RoadmapCard[] = [
   {
     id: "1.7", lane: "people", phase: 5,
     title: "Đào tạo nâng cao và cộng đồng nội bộ",
-    bullets: ["Lớp nâng cao cho người dùng nhiều, chứng nhận nội bộ", "Buổi chia sẻ định kỳ giữa các Champion"],
+    bullets: ["Lớp nâng cao cho người dùng nhiều, chứng nhận nội bộ", "Buổi chia sẻ định kỳ giữa các AI Tiên phong"],
   },
   {
     id: "2.6", lane: "tools", phase: 5,
@@ -203,7 +203,7 @@ export const EDGES: RoadmapEdge[] = [
 
 export const LOOP_TEXT = {
   lead: "Vòng lặp:",
-  body: "mỗi quý, rà soát 3.6 cập nhật lại chính sách 3.2, còn danh sách việc mới từ Champion và số liệu gateway đưa trở lại GĐ 2 cho đợt thí điểm tiếp theo. Nếu cổng G1 chưa đạt, cũng quay về GĐ 2 với nhóm việc khác.",
+  body: "mỗi quý, rà soát 3.6 cập nhật lại chính sách 3.2, còn danh sách việc mới từ AI Tiên phong và số liệu gateway đưa trở lại GĐ 2 cho đợt thí điểm tiếp theo. Nếu cổng G1 chưa đạt, cũng quay về GĐ 2 với nhóm việc khác.",
 };
 
 export const METRICS = {
@@ -226,8 +226,8 @@ export const ROLES = {
     { title: "Ban lãnh đạo", text: "Bảo trợ dự án, duyệt ngân sách, ra quyết định ở cổng G0 và G1." },
     { title: "Phòng CNTT", text: "Chọn nền tảng, dựng gateway, tool, RAG, chat, Agent. Vận hành và đo đạc." },
     { title: "Bảo mật và Pháp chế", text: "Soạn chính sách, phân loại dữ liệu, rà log, xử lý sự cố, kiểm tra hợp đồng nhà cung cấp." },
-    { title: "Trưởng phòng ban", text: "Cử Champion, dành thời gian cho thí điểm, xác nhận lợi ích thực tế của phòng mình." },
-    { title: "AI Champion", text: "Dùng thử, ghi nhận việc AI làm được, phản hồi cho CNTT, hướng dẫn đồng nghiệp khi mở rộng." },
+    { title: "Trưởng phòng ban", text: "Cử AI Tiên phong, dành thời gian cho thí điểm, xác nhận lợi ích thực tế của phòng mình." },
+    { title: "AI Tiên phong", text: "Dùng thử, ghi nhận việc AI làm được, phản hồi cho CNTT, hướng dẫn đồng nghiệp khi mở rộng." },
     { title: "Nhân viên", text: "Học, tuân thủ chính sách, dùng công cụ được cấp, báo lại khi gặp vấn đề." },
   ],
 };
@@ -240,6 +240,6 @@ export const RISKS = {
     { title: "Lệnh độc giấu trong tài liệu", text: "Văn bản hoặc email chứa câu lệnh khiến Agent làm việc ngoài ý muốn.", control: "2.3 có người duyệt · quyền tối thiểu · lọc nội dung đầu vào" },
     { title: "Chi phí tăng không kiểm soát", text: "Dùng mô hình đắt cho việc đơn giản, không có hạn mức.", control: "hạn mức ở 2.2 · theo dõi ở 2.6" },
     { title: "Thí điểm xong rồi bỏ", text: "Không có số liệu chứng minh nên không ai đầu tư tiếp.", control: "mốc 1.6 · phân tích 1.4 · cổng 3.4" },
-    { title: "Người dùng không đổi thói quen", text: "Được cấp công cụ nhưng vẫn làm theo cách cũ.", control: "Champion 1.3 · hỗ trợ 3.5 · thư viện mẫu 1.5" },
+    { title: "Người dùng không đổi thói quen", text: "Được cấp công cụ nhưng vẫn làm theo cách cũ.", control: "AI Tiên phong 1.3 · hỗ trợ 3.5 · thư viện mẫu 1.5" },
   ],
 };
