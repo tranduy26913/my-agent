@@ -2,6 +2,7 @@ import {
   BarChart3,
   BookUser,
   CalendarDays,
+  ChartColumn,
   FileText,
   Gauge,
   House,
@@ -54,6 +55,7 @@ export const NAV: NavItem[] = [
   { href: "/tools/van-ban", label: "Văn bản", icon: FileText, group: "tools", description: "Duyệt các văn bản bạn được xem.", ready: true, hidden: true },
   { href: "/tools/nghi-phep", label: "Nghỉ phép", icon: CalendarDays, group: "tools", description: "Số ngày phép còn lại và đơn nghỉ.", ready: true, hidden: true },
   { href: "/tools/danh-ba", label: "Danh bạ", icon: BookUser, group: "tools", description: "Tìm đồng nghiệp theo tên, phòng ban.", ready: true, hidden: true },
+  { href: "/tools/hoi-du-lieu", label: "Hỏi dữ liệu", icon: ChartColumn, group: "tools", description: "Hỏi số liệu phép, đơn nghỉ bằng tiếng Việt.", ready: true },
   { href: "/tools/ocr", label: "OCR", icon: ScanText, group: "tools", description: "Lấy văn bản từ ảnh hoặc PDF.", ready: true },
 
   { href: "/tools/ghi-am", label: "Ghi âm", icon: Mic, group: "tools", description: "Chuyển ghi âm cuộc họp thành văn bản.", ready: true },

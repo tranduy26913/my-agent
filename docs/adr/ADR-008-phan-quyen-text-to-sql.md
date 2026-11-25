@@ -4,8 +4,9 @@
 - Liên quan: ADR-003 (RBAC có phạm vi cho dữ liệu HR, là nguồn sự thật của luật quyền), ADR-001 (fail closed, danh tính lấy từ email đã xác thực), docs/10 (kế hoạch tool)
 - Code (2026-11-25):
   - Migration `app/text2sql/migrate.py`. Đã chạy trên DB demo. Chạy lại nhiều lần được.
-  - Cấp token và chạy SQL: `app/text2sql/run.py`. Chưa nối vào API vì chưa có `guard.py`.
-  - Test: `tests/test_text2sql_rls.py`, 27 ca R/A, đều đạt.
+  - Cấp token và chạy SQL: `app/text2sql/run.py`. Lớp kiểm thứ hai: `app/text2sql/guard.py` (sqlglot).
+  - Ghép luồng: `app/text2sql/service.py`; API `/api/data` (`app/api/text2sql.py`); tool MCP `query_data`.
+  - Test: `tests/test_text2sql_rls.py` (27 ca R/A), `test_text2sql_guard.py`, `test_text2sql_api.py`, `test_mcp_query_data.py`.
 
 ## Bối cảnh
 

@@ -52,6 +52,8 @@ Chỉ một model chat nằm trong VRAM; model embedding `multilingual-e5-large`
 - Lần gọi đầu sau khi khởi động rất chậm (khoảng 139 giây khi nạp embedding và model).
 - VRAM khoảng 7.6/8 GB: rất sát giới hạn.
 
+- Hỏi dữ liệu (Text-to-SQL, docs/10) với Qwen3-4B: p50 2,2 giây, p95 2,6 giây mỗi câu (sinh SQL + tóm tắt); đúng 35/38 câu eval (2026-11-25, chi tiết docs/10 mục 11).
+
 ### 4.1 Đo RAM trước khi chọn Keycloak hay Zitadel (2026-11-23, giai đoạn 0 của `06-ke-hoach-zitadel.md`)
 
 Máy có 15,9 GB RAM. `.wslconfig` đặt `memory=12GB`, `swap=8GB`. Số liệu đo trong lúc toàn bộ hệ thống đang chạy (7 container + `local-ai` + `knowledge-mcp`). Máy cũng đang mở Claude, Edge và ChatGPT, như lúc làm việc bình thường.
@@ -117,7 +119,7 @@ Sau đó đo lại bằng đúng quy trình này.
 
 1. Bật Docker Desktop, rồi trong `librechat`: `docker compose up -d`. **Zitadel phải lên (healthy) trước LibreChat**; LibreChat tự thử lại nền nếu lên sớm hơn, nhưng nút "Đăng nhập CTA" chưa dùng được trong lúc đó.
 2. Bật `local-ai` nếu chưa chạy (cần `--gpus all`, mạng `librechat_default`, bốn volume `/configuration`, `/data`, `/models`, `/backends`, cổng 8080).
-3. Trong `backend`: `.\.venv\Scripts\python -m app.knowledge_mcp` (cổng 8100, `LLM_PROVIDER=local` trong `backend/.env`) và `.\.venv\Scripts\python -m uvicorn app.main:app --port 8000` (FastAPI cho portal). Hai tiến trình này cần `OIDC_ISSUER` và `OIDC_PROJECT_ID` trong `backend/.env`, thiếu thì mọi request bị từ chối. Portal: `npm run dev` trong `portal/` (cổng 3100).
+3. Trong `backend`: `.\.venv\Scripts\python -m app.knowledge_mcp` (cổng 8100, `LLM_PROVIDER=local` trong `backend/.env`) và `.\.venv\Scripts\python -m uvicorn app.main:app --port 8000` (FastAPI cho portal). Hai tiến trình này cần `OIDC_ISSUER` và `OIDC_PROJECT_ID` trong `backend/.env`, thiếu thì mọi request bị từ chối. Tool Hỏi dữ liệu cần thêm `TEXT2SQL_DATABASE_URL` (role `ai_reader`, ADR-008); thiếu thì `/api/data` trả 503 và `query_data` báo chưa bật. Portal: `npm run dev` trong `portal/` (cổng 3100).
 4. Đảm bảo service `cloudflared` của tunnel `demo-ai` đang chạy.
 5. **Sao lưu**: dump cả hai DB `agent` và `zitadel` của agent-db (`docker exec agent-db pg_dump ...`) **cùng với** `ZITADEL_MASTERKEY` (trong `librechat/.env`, cất ngoài repo). Có DB mà mất MASTERKEY thì không giải mã được dữ liệu Zitadel; có MASTERKEY mà mất DB thì mất hết tài khoản. Bản dump trước giai đoạn 6: `librechat/backups/agent-2026-11-24-before-stage6.sql` (đã `.gitignore`).
 6. Sửa `librechat/.env` thì phải `docker compose up -d --force-recreate --no-deps api`; lệnh `up -d` thường không nạp lại biến môi trường.

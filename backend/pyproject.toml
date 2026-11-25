@@ -24,6 +24,7 @@ dependencies = [
   "python-docx>=1.1",
   "fastembed>=0.4",
   "mcp>=1.2",
+  "sqlglot>=26",  # kiểm câu SQL do LLM sinh (app/text2sql/guard.py, ADR-008)
 ]
 
 [project.optional-dependencies]

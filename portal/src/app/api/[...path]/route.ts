@@ -30,6 +30,8 @@ const ROUTES: Rule[] = [
   { path: "kb", roles: [ROLE_ADMIN] },
   // Nghỉ phép, danh bạ: mọi nhân viên; backend quyết định xem của ai theo vai trò (ADR-003). Chỉ đọc.
   { path: "hr", methods: ["GET"] },
+  // Hỏi dữ liệu (Text-to-SQL, ADR-008): mọi nhân viên; Postgres RLS lọc dữ liệu theo người gọi. Chỉ đọc.
+  { path: "data", methods: ["GET", "POST"] },
   // Thư viện prompt: mọi nhân viên xem và thêm; backend kiểm quyền sửa/xoá (người tạo hoặc admin).
   { path: "prompts", methods: ["GET", "POST", "PUT", "DELETE"] },
   // OCR: mọi người đã đăng nhập; backend kiểm tra nhân viên và chỉ cho xem job của chính mình.

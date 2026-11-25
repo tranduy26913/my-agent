@@ -98,6 +98,10 @@ class Settings(BaseSettings):
     text2sql_database_url: str = ""
     text2sql_token_ttl: int = 60  # giây; mỗi lần chạy SQL một token mới, chỉ cần > statement_timeout
     text2sql_max_rows: int = 500
+    # local = model trên máy (mặc định, dữ liệu phép là dữ liệu cá nhân) | claude = chỉ khi chủ động bật
+    text2sql_llm: str = "local"
+    text2sql_max_tokens: int = 600  # một câu SQL + giả định; tóm tắt 1-3 câu
+    text2sql_max_attempts: int = 3  # lần đầu + 2 lần sửa lỗi
 
     # --- Knowledge base (knowledge-mcp) ---
     kb_dir: str = "../data/knowledge"

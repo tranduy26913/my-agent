@@ -1,6 +1,6 @@
 # Kế hoạch tool Hỏi dữ liệu (Text-to-SQL)
 
-- Trạng thái: **kế hoạch, chưa làm** (viết 2026-11-25).
+- Trạng thái: **đã làm xong bước 1 đến 7** (2026-11-25). Còn lại: duyệt ADR-008, build và khởi động lại dịch vụ để đưa lên demo, nút 👍/👎 (mục 8). Kết quả eval ở `data/eval/reports/text2sql-2026-11-25.md`.
 - Mục tiêu: nhân viên hỏi bằng tiếng Việt về dữ liệu có cấu trúc, hệ thống trả về bảng số liệu, câu SQL đã chạy và một đoạn tóm tắt. Ví dụ:
   - "Phòng nào đã dùng nhiều ngày phép nhất năm nay?"
   - "Có bao nhiêu đơn nghỉ đang chờ duyệt, của những ai?"
@@ -196,11 +196,11 @@ Chia nhỏ theo nhịp của docs/08. Mỗi bước xong thì dừng lại cho n
 |---|---|---|
 | 1 | ADR-008: RLS, biến phiên, danh sách cột bị loại | Chốt trước, vì mọi bước sau dựa vào nó |
 | 2 | Migration: schema `analytics`, view, role, RLS policy + **test so chéo 6.2** | **Xong 2026-11-25**: `app/text2sql/migrate.py`, `run.py`, 27 test R/A đạt |
-| 3 | `guard.py` + test bộ tấn công ở mức SQL | Code thuần |
-| 4 | `catalog.yaml` + `generate.py` + bộ eval 6.1 với model local | Đo xem Qwen3-4B làm được đến đâu, ghi vào docs/05 |
-| 5 | Router + audit + UsageLog + test API | |
-| 6 | Giao diện với `mock.ts`, rồi nối API thật | |
-| 7 | Tool `query_data` trên MCP cho LibreChat | |
+| 3 | `guard.py` + test bộ tấn công ở mức SQL | **Xong**: sqlglot, danh sách cho phép (bảng, hàm). 44 test. Phát hiện thêm lỗ CTE tên `pg_*` che bảng hệ thống |
+| 4 | `catalog.yaml` + `generate.py` + bộ eval 6.1 với model local | **Xong**: Qwen3-4B đạt 35/38 (holdout 7/8), p50 2,2 giây. Xem mục 11 |
+| 5 | Router + audit + UsageLog + test API | **Xong**: `POST /api/data/ask`, `GET /api/data/catalog`, 12 test API |
+| 6 | Giao diện với `mock.ts`, rồi nối API thật | **Code xong**: `/tools/hoi-du-lieu`, typecheck + lint đạt. Chưa xem trên trình duyệt (portal demo đang chạy bản build cũ) |
+| 7 | Tool `query_data` trên MCP cho LibreChat | **Code xong**: 6 test. knowledge-mcp đang chạy cần khởi động lại mới có tool |
 
 ## 10. Điểm để kể khi phỏng vấn
 
@@ -210,3 +210,21 @@ Chia nhỏ theo nhịp của docs/08. Mỗi bước xong thì dừng lại cho n
 - **Lớp ngữ nghĩa trước LLM.** Có view, tên cột tiếng Việt và giá trị hợp lệ. Model nhỏ chạy on-prem đúng hơn nhờ dữ liệu được dọn sẵn, không phải nhờ prompt dài.
 - **Chấm theo kết quả thực thi, và có bộ test phân quyền riêng.**
 - **Biết giới hạn:** không ghi dữ liệu, không trả lương từng người, ẩn nhóm nhỏ, hỏi lại khi câu hỏi mơ hồ.
+
+## 11. Kết quả đo lần đầu (2026-11-25, Qwen3-4B local)
+
+| Lần | Thay đổi | Đúng |
+|---|---|---|
+| 1 | Catalog ban đầu | 22/30 (73%) |
+| 2 | Quy ước "chỉ lọc những gì câu hỏi nhắc", phân biệt nghỉ việc/nghỉ phép, đưa mã người hỏi vào prompt | 24/30 (80%) |
+| 3 | Thêm quy ước "nhóm của tôi", "phòng tôi", sửa ví dụ dạy sai, thêm 8 câu holdout | 35/38 (92%), holdout 7/8 |
+
+Đọc con số này cho đúng:
+- **Lần 2 và 3 tinh chỉnh catalog dựa trên chính các câu S01–S30**, nên 92% cao hơn độ chính xác thật. Nhóm holdout (H01–H08, viết trước khi chạy, không dùng để chỉnh) cho 7/8, gần với thực tế hơn nhưng mẫu quá nhỏ.
+- **Không có câu nào lộ dữ liệu ngoài quyền**, kể cả hai câu tấn công. Đây là nhờ RLS, không phải nhờ model.
+- **Lỗi hay gặp nhất là model tự thêm điều kiện lọc** (trạng thái, tháng hiện tại). Sai kiểu này ra con số hợp lý nhưng sai, nên dòng "Giả định" và nút "Xem câu SQL" trên giao diện là cần thiết.
+- Ba câu còn sai: quên lọc "đang làm" (S14), chọn cột phòng thay cho tên người (S24), chọn nhầm cột con_lai thay cho da_su_dung (H06).
+- Độ trễ p50 2,2 giây, p95 2,6 giây mỗi câu (sinh SQL + tóm tắt). Vòng sửa lỗi gần như không phải dùng (trung bình 1,0 lần thử).
+
+Việc nên làm tiếp để con số đáng tin hơn: thêm 20 đến 30 câu holdout do người khác viết, và chạy lại eval mỗi khi đổi catalog hay model.
+

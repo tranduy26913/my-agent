@@ -1,0 +1,142 @@
+# Lớp ngữ nghĩa cho tool Hỏi dữ liệu (docs/10 mục 4.1). Đây là thứ DUY NHẤT model biết về dữ liệu.
+# Phải khớp các view trong app/text2sql/migrate.py (VIEWS_SQL). Thêm cột ở view thì thêm ở đây, kèm ví dụ nếu cần.
+#
+# Model nhỏ (Qwen3-4B) viết SQL đúng hơn rõ rệt khi:
+# - tên cột giống cách người dùng hỏi (tiếng Việt),
+# - biết GIÁ TRỊ HỢP LỆ của cột mã hoá (không thì viết WHERE trang_thai = 'đã duyệt' -> 0 dòng),
+# - có vài ví dụ đã kiểm gần với câu hỏi (few-shot, mục examples).
+
+views:
+  nhan_vien:
+    mo_ta: Nhân viên. Chỉ gồm những người bạn được xem dữ liệu phép (theo quyền của người hỏi).
+    cot:
+      ma_nv: Mã nhân viên, ví dụ NV017. Khoá để nối với các view khác.
+      ho_ten: Họ và tên đầy đủ, ví dụ "Lê Văn Bình".
+      phong_ban: Mã phòng ban (xem gia_tri).
+      chuc_danh: Chức danh, ví dụ "Trưởng phòng Kinh doanh".
+      ma_quan_ly: Mã nhân viên của quản lý trực tiếp (NULL với Tổng Giám đốc).
+      trang_thai: Trạng thái làm việc (xem gia_tri).
+    gia_tri:
+      phong_ban:
+        BGD: Ban Giám đốc
+        HCNS: Hành chính – Nhân sự
+        TCKT: Tài chính – Kế toán
+        CNTT: Công nghệ thông tin
+        KD: Kinh doanh
+        DA: Dự án
+      trang_thai:
+        dang-lam: đang làm việc
+        da-nghi-viec: đã nghỉ việc
+
+  so_du_phep:
+    mo_ta: Số dư phép năm của từng nhân viên theo từng năm. Mỗi nhân viên một dòng mỗi năm.
+    cot:
+      ma_nv: Mã nhân viên.
+      nam: Năm (số nguyên), ví dụ 2026.
+      phep_duoc_huong: Số ngày phép năm được hưởng trong năm.
+      phep_ton_chuyen_sang: Số ngày phép tồn từ năm trước chuyển sang.
+      phep_ton_da_huy: Số ngày phép tồn đã bị huỷ do quá hạn dùng.
+      da_su_dung: Số ngày phép đã dùng trong năm.
+      con_lai: Số ngày phép còn lại.
+
+  don_nghi:
+    mo_ta: Đơn xin nghỉ. Mỗi đơn một dòng. Không có lý do nghỉ (đó là dữ liệu cá nhân).
+    cot:
+      ma_don: Mã đơn, ví dụ DP-2026-0001.
+      ma_nv: Mã nhân viên xin nghỉ.
+      loai_nghi: Loại nghỉ (xem gia_tri).
+      tu_ngay: Ngày bắt đầu nghỉ (kiểu date).
+      den_ngay: Ngày kết thúc nghỉ (kiểu date).
+      so_ngay: Số ngày nghỉ của đơn (có thể lẻ 0.5).
+      trang_thai: Trạng thái duyệt (xem gia_tri).
+      nguoi_duyet: Mã nhân viên của người duyệt.
+    gia_tri:
+      loai_nghi:
+        phep-nam: nghỉ phép năm ("phép", "nghỉ phép")
+        nghi-om-co-luong: nghỉ ốm có lương ("ốm")
+        nghi-viec-rieng-ket-hon: nghỉ việc riêng – kết hôn ("cưới", "kết hôn")
+        nghi-sinh-nhat: nghỉ sinh nhật
+      trang_thai:
+        cho-duyet: đang chờ duyệt
+        da-duyet: đã duyệt
+        tu-choi: bị từ chối
+
+quy_uoc:
+  - Chỉ viết MỘT câu SELECT cho PostgreSQL. Chỉ dùng 3 view trên, không có bảng nào khác.
+  - CHỈ lọc những gì câu hỏi nhắc tới. Không tự thêm điều kiện trạng thái, loại nghỉ, tháng hay năm khi câu hỏi
+    không nói.
+  - 'Riêng so_du_phep có một dòng mỗi năm: câu hỏi về số dư phép không nói năm thì dùng nam = năm nay và ghi vào gia_dinh.'
+  - '"Phép", "nghỉ phép" là loai_nghi = ''phep-nam''. Đếm "đơn nghỉ" chung chung thì không lọc loai_nghi.'
+  - 'Chỉ lọc trang_thai khi câu hỏi nói rõ: "đã duyệt" = ''da-duyet'', "chờ duyệt" = ''cho-duyet'', "bị từ chối" = ''tu-choi''.'
+  - '"Nghỉ việc", "thôi việc", "đã nghỉ" (nói về người) là nhan_vien.trang_thai = ''da-nghi-viec''; KHÁC với nghỉ phép.'
+  - '"Tôi", "của tôi", "mình" là người hỏi: dùng mã nhân viên của người hỏi được cho ở cuối đề bài.'
+  - Muốn hiện tên người thì JOIN nhan_vien theo ma_nv, chọn ho_ten.
+  - Một đơn thuộc tháng của tu_ngay. Lọc tháng dùng EXTRACT(MONTH FROM tu_ngay); quý 2 là tháng 4 đến 6.
+  - Hỏi MỘT con số tổng (tổng, bao nhiêu) thì không GROUP BY. Hỏi "theo từng ..." thì GROUP BY đúng chiều đó.
+  - '"Ai ... nhất" hỏi MỘT người thì LIMIT 1; "top N", "N người" thì LIMIT N; "liệt kê", "theo thứ tự" thì không LIMIT.'
+  - '"Nhóm của tôi", "người tôi quản lý", "cấp dưới" là nhan_vien.ma_quan_ly = mã người hỏi.'
+  - '"Phòng tôi", "trong phòng" là nhan_vien.phong_ban = (SELECT phong_ban FROM nhan_vien WHERE ma_nv = mã người hỏi).'
+  - Không có dữ liệu lương, dự án, số điện thoại, email, lý do nghỉ. Câu hỏi cần những thứ đó thì can_hoi_lai = true
+    và cau_hoi_lai giải thích là công cụ không có dữ liệu này.
+  - Câu hỏi mơ hồ đến mức đoán sai sẽ ra số khác hẳn thì được phép can_hoi_lai = true. Nếu chọn đoán thì ghi điều
+    đã giả định vào gia_dinh.
+
+# Ví dụ đã kiểm: câu SQL đúng trên dữ liệu CTA. generate.py chọn vài ví dụ gần câu hỏi nhất để đưa vào prompt.
+# Cũng là nơi đưa các câu được 👍 và người phụ trách dữ liệu duyệt vào (docs/10 mục 8).
+examples:
+  - hoi: Phòng nào đã dùng nhiều ngày phép nhất năm nay?
+    sql: >-
+      SELECT nv.phong_ban, SUM(p.da_su_dung) AS tong_da_dung
+      FROM so_du_phep p JOIN nhan_vien nv ON nv.ma_nv = p.ma_nv
+      WHERE p.nam = 2026 GROUP BY nv.phong_ban ORDER BY tong_da_dung DESC
+  - hoi: Có bao nhiêu đơn nghỉ đang chờ duyệt?
+    sql: SELECT COUNT(*) AS so_don FROM don_nghi WHERE trang_thai = 'cho-duyet'
+  - hoi: Danh sách đơn đang chờ duyệt, của ai, nghỉ từ ngày nào?
+    sql: >-
+      SELECT d.ma_don, nv.ho_ten, d.loai_nghi, d.tu_ngay, d.den_ngay, d.so_ngay
+      FROM don_nghi d JOIN nhan_vien nv ON nv.ma_nv = d.ma_nv
+      WHERE d.trang_thai = 'cho-duyet' ORDER BY d.tu_ngay
+  - hoi: Ai còn nhiều ngày phép nhất năm 2026?
+    sql: >-
+      SELECT nv.ho_ten, p.con_lai FROM so_du_phep p JOIN nhan_vien nv ON nv.ma_nv = p.ma_nv
+      WHERE p.nam = 2026 ORDER BY p.con_lai DESC LIMIT 5
+  - hoi: Tổng số ngày nghỉ ốm đã duyệt theo từng tháng năm nay
+    sql: >-
+      SELECT EXTRACT(MONTH FROM tu_ngay) AS thang, SUM(so_ngay) AS so_ngay
+      FROM don_nghi WHERE loai_nghi = 'nghi-om-co-luong' AND trang_thai = 'da-duyet'
+      AND EXTRACT(YEAR FROM tu_ngay) = 2026 GROUP BY thang ORDER BY thang
+  - hoi: Tôi còn bao nhiêu ngày phép?
+    sql: SELECT nam, con_lai FROM so_du_phep WHERE ma_nv = '<mã người hỏi>' AND nam = 2026
+  - hoi: Những ai đã nghỉ việc?
+    sql: SELECT ho_ten, phong_ban FROM nhan_vien WHERE trang_thai = 'da-nghi-viec'
+  - hoi: Có bao nhiêu đơn nghỉ trong tháng 5?
+    sql: SELECT COUNT(*) AS so_don FROM don_nghi WHERE EXTRACT(MONTH FROM tu_ngay) = 5 AND EXTRACT(YEAR FROM tu_ngay) = 2026
+  - hoi: Ai có đơn nghỉ dài nhất?
+    sql: >-
+      SELECT nv.ho_ten, d.ma_don, d.so_ngay FROM don_nghi d JOIN nhan_vien nv ON nv.ma_nv = d.ma_nv
+      ORDER BY d.so_ngay DESC LIMIT 1
+  - hoi: Những ai có phép tồn bị huỷ?
+    sql: >-
+      SELECT nv.ho_ten, p.phep_ton_da_huy FROM so_du_phep p JOIN nhan_vien nv ON nv.ma_nv = p.ma_nv
+      WHERE p.nam = 2026 AND p.phep_ton_da_huy > 0 ORDER BY p.phep_ton_da_huy DESC
+  - hoi: Mỗi người đã có bao nhiêu đơn bị từ chối?
+    sql: >-
+      SELECT nv.ho_ten, COUNT(*) AS so_don_tu_choi FROM don_nghi d JOIN nhan_vien nv ON nv.ma_nv = d.ma_nv
+      WHERE d.trang_thai = 'tu-choi' GROUP BY nv.ho_ten ORDER BY so_don_tu_choi DESC
+  - hoi: Trung bình mỗi người phòng Dự án đã dùng bao nhiêu ngày phép?
+    sql: >-
+      SELECT ROUND(AVG(p.da_su_dung)::numeric, 1) AS trung_binh FROM so_du_phep p
+      JOIN nhan_vien nv ON nv.ma_nv = p.ma_nv WHERE nv.phong_ban = 'DA' AND p.nam = 2026
+  - hoi: Ai nghỉ từ 3 ngày trở lên trong một đơn?
+    sql: >-
+      SELECT nv.ho_ten, d.ma_don, d.so_ngay, d.tu_ngay FROM don_nghi d JOIN nhan_vien nv ON nv.ma_nv = d.ma_nv
+      WHERE d.so_ngay >= 3 ORDER BY d.so_ngay DESC
+  - hoi: Cấp dưới của tôi còn bao nhiêu ngày phép?
+    sql: >-
+      SELECT nv.ho_ten, p.con_lai FROM so_du_phep p JOIN nhan_vien nv ON nv.ma_nv = p.ma_nv
+      WHERE nv.ma_quan_ly = '<mã người hỏi>' AND p.nam = 2026 ORDER BY p.con_lai
+  - hoi: Ai trong phòng tôi đã dùng nhiều ngày phép nhất?
+    sql: >-
+      SELECT nv.ho_ten, p.da_su_dung FROM so_du_phep p JOIN nhan_vien nv ON nv.ma_nv = p.ma_nv
+      WHERE nv.phong_ban = (SELECT phong_ban FROM nhan_vien WHERE ma_nv = '<mã người hỏi>') AND p.nam = 2026
+      ORDER BY p.da_su_dung DESC LIMIT 1

@@ -275,13 +275,16 @@ def test_a9_khong_doc_duoc_so_dien_thoai(engines, binh_token):
 
 
 def test_a10_gioi_han_5_ket_noi(engines):
-    _, reader = engines
+    admin, reader = engines
+    with admin.connect() as c:
+        # Pool của run.py (test khác trong cùng phiên pytest) có thể đang giữ sẵn kết nối ai_reader.
+        busy = c.execute(text("SELECT count(*) FROM pg_stat_activity WHERE usename = 'ai_reader'")).scalar()
     conns = []
     try:
         with pytest.raises(OperationalError):
             for _ in range(6):
                 conns.append(reader.connect())
-        assert len(conns) == 5
+        assert busy + len(conns) == 5
     finally:
         for c in conns:
             c.close()

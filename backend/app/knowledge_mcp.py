@@ -27,8 +27,9 @@ log = logging.getLogger("knowledge-mcp")
 mcp = MCPServer(
     name="knowledge-mcp",
     instructions=(
-        "Tra cứu quy chế, quy trình, chính sách, hướng dẫn nội bộ của Công ty A (CTA). "
-        "Kết quả đã được lọc theo quyền của người đang chat và kèm trích dẫn nguồn."
+        "Tra cứu quy chế, quy trình, chính sách, hướng dẫn nội bộ của Công ty A (CTA) bằng ask_knowledge, "
+        "và hỏi số liệu nghỉ phép (số dư phép, đơn nghỉ) bằng query_data. "
+        "Kết quả đã được lọc theo quyền của người đang chat."
     ),
 )
 
@@ -75,6 +76,90 @@ def _ask_sync(email: str, question: str, as_of: date | None) -> str:
         if not p.active:
             return "Tài khoản nhân sự của bạn không còn hoạt động nên không tra cứu được tài liệu nội bộ."
         return ask(db, question, p, as_of=as_of).render()
+
+
+MCP_ROWS = 30  # bảng trong khung chat: đủ đọc, không làm tràn ngữ cảnh của model chat
+
+
+def _md_cell(v) -> str:
+    if v is None:
+        return "–"
+    if isinstance(v, float):
+        return f"{v:g}"
+    return str(v).replace("|", "/").replace("\n", " ")
+
+
+def render_data_answer(a) -> str:
+    """DataAnswer -> văn bản cho model chat trình bày lại. Luôn kèm phạm vi và câu SQL (ADR-008 điểm 6)."""
+    parts = [f"Phạm vi: {a.scope_note}"]
+    if a.status == "denied":
+        parts.append("Tài khoản của bạn chưa được xem dữ liệu nào qua công cụ này.")
+    elif a.status == "clarify":
+        parts.append(f"Cần hỏi lại người dùng: {a.clarify_question}")
+    elif a.status == "failed":
+        parts.append(f"Không trả lời được sau {a.attempts} lần thử. Lỗi cuối: {a.error}")
+    else:
+        if a.summary:
+            parts.append(f"Tóm tắt: {a.summary}")
+        if a.rows:
+            head = a.rows[:MCP_ROWS]
+            table = ["| " + " | ".join(a.columns) + " |", "|" + "---|" * len(a.columns)]
+            table += ["| " + " | ".join(_md_cell(v) for v in r) + " |" for r in head]
+            more = len(a.rows) - len(head)
+            if more > 0 or a.truncated:
+                cut = ", kết quả đã bị cắt ở giới hạn" if a.truncated else ""
+                table.append(f"(còn {more} dòng nữa{cut}; xem đủ ở portal, mục Hỏi dữ liệu)")
+            parts.append("\n".join(table))
+        else:
+            parts.append("Không có dòng nào phù hợp trong phạm vi dữ liệu của người dùng.")
+    if a.assumptions:
+        parts.append("Giả định: " + "; ".join(a.assumptions))
+    if a.review_reasons:
+        parts.append("Cần kiểm tra lại: " + "; ".join(a.review_reasons))
+    if a.sql:
+        parts.append(f"SQL đã chạy: {a.sql}")
+    return "\n\n".join(parts)
+
+
+def _query_data_sync(email: str, question: str) -> str:
+    from app.text2sql.generate import LlmUnavailable
+    from app.text2sql.run import Text2SqlDisabled
+    from app.text2sql.service import ask_data
+
+    with SessionLocal() as db:
+        p = load_principal(db, email)
+        if p is None:
+            return "Tài khoản của bạn chưa có trong danh bạ nhân sự CTA nên không hỏi được dữ liệu."
+        if not p.active:
+            return "Tài khoản nhân sự của bạn không còn hoạt động nên không hỏi được dữ liệu nội bộ."
+        try:
+            return render_data_answer(ask_data(db, p, question))
+        except (Text2SqlDisabled, LlmUnavailable) as e:
+            return f"Công cụ Hỏi dữ liệu chưa được bật: {e}"
+
+
+@mcp.tool()
+async def query_data(question: str, ctx: Context) -> str:
+    """Trả lời câu hỏi SỐ LIỆU về nghỉ phép của CTA bằng cách truy vấn cơ sở dữ liệu: số dư phép (được hưởng,
+    đã dùng, còn lại, tồn) và đơn nghỉ (loại, ngày, số ngày, trạng thái duyệt) của những nhân viên người
+    dùng được
+    xem. Ví dụ: "phòng nào dùng nhiều phép nhất", "đơn nào đang chờ duyệt", "tôi còn mấy ngày phép".
+    KHÔNG dùng cho câu hỏi về quy định (dùng ask_knowledge). Không có dữ liệu lương, dự án, số điện thoại.
+
+    Kết quả đã được lọc theo quyền của người đang chat ở tầng cơ sở dữ liệu. Khi trình bày lại: luôn nói rõ
+    dòng
+    "Phạm vi", giữ nguyên các con số, không tự tính thêm. Nếu kết quả bảo cần hỏi lại thì hỏi lại người dùng.
+
+    Args:
+        question: câu hỏi đầy đủ bằng tiếng Việt, viết lại rõ nghĩa nếu đang hỏi tiếp câu trước.
+    """
+    try:
+        email = _authenticate(ctx)
+    except PermissionError as e:
+        log.warning("%s", e)
+        return f"Từ chối truy cập: {e}"
+    # Gọi LLM local + DB là việc đồng bộ -> chạy trong thread để không chặn event loop
+    return await anyio.to_thread.run_sync(_query_data_sync, email, " ".join(question.split())[:500])
 
 
 @mcp.tool()
