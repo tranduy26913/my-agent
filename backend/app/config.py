@@ -92,6 +92,13 @@ class Settings(BaseSettings):
     stt_job_max_active_per_user: int = 2
     stt_job_queue_max: int = 10  # tệp nằm trên đĩa khi chờ, nên giới hạn theo dung lượng đĩa
 
+    # --- Hỏi dữ liệu / Text-to-SQL (ADR-008) ---
+    # Kết nối RIÊNG bằng role ai_reader (không superuser, không BYPASSRLS). Rỗng = tool tắt, KHÔNG rơi về
+    # database_url (đó là superuser, bỏ qua RLS). Mật khẩu trong URL cũng là mật khẩu migration đặt cho role.
+    text2sql_database_url: str = ""
+    text2sql_token_ttl: int = 60  # giây; mỗi lần chạy SQL một token mới, chỉ cần > statement_timeout
+    text2sql_max_rows: int = 500
+
     # --- Knowledge base (knowledge-mcp) ---
     kb_dir: str = "../data/knowledge"
     # /api/kb: bản gốc tài liệu upload (<sha256>.<đuôi>), cần cho reindex. Tương đối theo thư mục chạy.
