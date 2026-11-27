@@ -15,6 +15,7 @@ from datetime import date
 
 from sqlalchemy.orm import Session
 
+from app import tracing
 from app.config import settings
 from app.llm.base import Usage
 from app.rag.acl import Principal
@@ -119,6 +120,16 @@ def _llm():
 
 
 def ask(db: Session, question: str, p: Principal, as_of: date | None = None, audit: bool = True) -> AskResult:
+    with tracing.span("rag.ask", user_email=p.email) as s:
+        r = _ask(db, question, p, as_of, audit)
+        s.set(found=r.found, citations=len(r.citations), withheld=len(r.withheld),
+              invalid_citations=len(r.invalid_citations), **{"gen_ai.request.model": r.model})
+        return r
+
+
+def _ask(
+    db: Session, question: str, p: Principal, as_of: date | None = None, audit: bool = True
+) -> AskResult:
     t0 = time.perf_counter()
     as_of = as_of or date.today()
     hits = retrieve(db, question, p, as_of=as_of)

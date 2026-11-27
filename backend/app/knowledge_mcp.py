@@ -8,6 +8,7 @@ tin email do client tự khai. Sau khi có email, phòng ban/vai trò tra trong 
 Không có token hợp lệ -> từ chối hết (fail closed), kể cả khi chạy dev. Đã gỡ X-KB-Token ở giai đoạn 6.
 """
 
+import functools
 import logging
 import re
 from datetime import date
@@ -16,6 +17,7 @@ import anyio
 from mcp.server.mcpserver import Context, MCPServer
 from mcp.server.transport_security import TransportSecuritySettings
 
+from app import tracing
 from app.auth.oidc import OidcError, OidcVerifier, get_verifier
 from app.config import settings
 from app.db import SessionLocal
@@ -53,7 +55,29 @@ def authenticate_headers(headers: dict[str, str], verifier: OidcVerifier | None)
 
 
 def _authenticate(ctx: Context) -> str:
-    return authenticate_headers(dict(ctx.headers or {}), get_verifier())
+    try:
+        email = authenticate_headers(dict(ctx.headers or {}), get_verifier())
+    except PermissionError:
+        if s := tracing.current():
+            s.set(auth="denied")
+        raise
+    tracing.set_user(email)
+    return email
+
+
+def traced(fn):
+    """Span gốc `mcp.tool` cho mỗi lời gọi tool (ADR-011). LibreChat gửi mã tin nhắn qua header nên mọi tool
+    trong một lượt chat (kể cả ở erp-mcp) chung một trace_id. Giữ nguyên chữ ký để MCP dựng được schema."""
+
+    @functools.wraps(fn)
+    async def wrapper(*args, **kwargs):
+        ctx = kwargs.get("ctx")
+        headers = dict(getattr(ctx, "headers", None) or {}) if ctx is not None else {}
+        with tracing.span("mcp.tool", **tracing.from_headers(headers),
+                          **{"mcp.server": "knowledge-mcp", "mcp.tool": fn.__name__}):
+            return await fn(*args, **kwargs)
+
+    return wrapper
 
 
 _YEAR = re.compile(r"(?<!\d)(19|20)\d{2}(?!\d)")
@@ -141,6 +165,7 @@ def _query_data_sync(email: str, question: str) -> str:
 
 
 @mcp.tool()
+@traced
 async def query_data(question: str, ctx: Context) -> str:
     """Trả lời câu hỏi SỐ LIỆU về nghỉ phép của CTA bằng cách truy vấn cơ sở dữ liệu: số dư phép (được hưởng,
     đã dùng, còn lại, tồn) và đơn nghỉ (loại, ngày, số ngày, trạng thái duyệt) của những nhân viên người
@@ -205,6 +230,7 @@ def _triage_sync(email: str, subject: str, body: str) -> str:
 
 
 @mcp.tool()
+@traced
 async def triage_message(body: str, ctx: Context, subject: str = "") -> str:
     """Phân loại một email hoặc ticket đến (loại, mức ưu tiên, phòng nên xử lý) và soạn NHÁP thư trả lời. Dùng khi
     người dùng dán một email/ticket và nhờ "phân loại", "xem thư này của ai xử lý", "soạn giúp thư trả lời".
@@ -282,6 +308,7 @@ def _compare_sync(email: str, document: str, from_date: date | None, to_date: da
 
 
 @mcp.tool()
+@traced
 async def compare_versions(document: str, ctx: Context, from_date: str | None = None,
                            to_date: str | None = None) -> str:
     """So sánh hai phiên bản của MỘT văn bản nội bộ CTA (bản cũ và bản thay thế nó) và liệt kê chính xác những chỗ
@@ -311,6 +338,7 @@ async def compare_versions(document: str, ctx: Context, from_date: str | None = 
 
 
 @mcp.tool()
+@traced
 async def ask_knowledge(question: str, ctx: Context, as_of: str | None = None) -> str:
     """Trả lời câu hỏi về quy định nội bộ CTA: nghỉ phép, nội quy, giờ làm việc, lương thưởng, công tác phí,
     mua sắm – thanh toán, tuyển dụng, CNTT, an toàn thông tin, dự án... Câu trả lời đã có trích dẫn [n] và
@@ -343,6 +371,8 @@ async def ask_knowledge(question: str, ctx: Context, as_of: str | None = None) -
 
 def main() -> None:
     logging.basicConfig(level=logging.INFO)
+    tracing.SERVICE = "knowledge-mcp"
+    tracing.startup()
     if get_verifier() is None:
         log.warning("OIDC chưa cấu hình (OIDC_ISSUER, OIDC_PROJECT_ID): mọi request sẽ bị từ chối")
     # Chống DNS rebinding: chỉ nhận Host là localhost hoặc host.docker.internal (LibreChat trong Docker).

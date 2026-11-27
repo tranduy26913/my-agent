@@ -12,6 +12,7 @@ import io
 
 import httpx
 
+from app import tracing
 from app.config import settings
 from app.ocr.layout import is_blank, split_regions
 
@@ -43,13 +44,16 @@ class PaddleOcrVlEngine:
     def _read(self, c: httpx.Client, image) -> str:
         buf = io.BytesIO()
         image.convert("RGB").save(buf, "PNG")
-        r = c.post(
-            f"{self._base()}/ocr",
-            files={"file": ("page.png", buf.getvalue(), "image/png")},
-            timeout=settings.ocr_paddlevl_timeout,
-        )
-        r.raise_for_status()
-        return str(r.json()["text"]).strip()
+        with tracing.span("ocr.engine", engine="paddleocr_vl", width=image.width, height=image.height) as s:
+            r = c.post(
+                f"{self._base()}/ocr",
+                files={"file": ("page.png", buf.getvalue(), "image/png")},
+                timeout=settings.ocr_paddlevl_timeout,
+                headers=tracing.outgoing_headers(),
+            )
+            s.set(**{"http.response.status_code": r.status_code})
+            r.raise_for_status()
+            return str(r.json()["text"]).strip()
 
     def recognize(self, image, *, layout: str | None = None) -> str:
         # `layout` bị bỏ qua: việc cắt bảng luôn bật (không thấy bảng thì đọc nguyên trang), xem layout.py.

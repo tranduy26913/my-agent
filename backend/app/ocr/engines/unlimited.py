@@ -16,6 +16,7 @@ import re
 
 import httpx
 
+from app import tracing
 from app.config import settings
 
 # Token đặc biệt chèn vào đầu ra khi skip_special_tokens=false: <PAGE>, <｜end▁of▁sentence｜>, <|im_end|>...
@@ -92,13 +93,14 @@ class UnlimitedEngine:
 
     def recognize(self, image, *, layout: str | None = None) -> str:
         # layout="rows" bị bỏ qua: model tự nhận bố cục bảng, không có chế độ ép từng dòng như --psm 6.
-        with self._http() as c:
+        with tracing.span("ocr.engine", engine="unlimited") as s, self._http() as c:
             r = c.post(
                 f"{self._base()}/v1/chat/completions",
                 json=self._payload(image),
-                headers=self._headers(),
+                headers={**self._headers(), **tracing.outgoing_headers()},
                 timeout=settings.ocr_sglang_timeout,
             )
+            s.set(**{"http.response.status_code": r.status_code})
         r.raise_for_status()
         choice = r.json()["choices"][0]
         return _clean(choice["message"]["content"] or "")

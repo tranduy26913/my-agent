@@ -1,6 +1,6 @@
 # Kế hoạch vận hành hệ thống AI của CTA
 
-- Trạng thái: **kế hoạch** (2026-11-27). Chưa code phần nào trong tài liệu này.
+- Trạng thái: **kế hoạch** (2026-11-27). Bước 1 (trace, mục 4) đã có mã, xem [ADR-011](adr/ADR-011-trace-va-log.md). Các bước khác chưa làm.
 - Mục tiêu: đưa bộ tool đã có (chat, RAG, OCR, STT, Hỏi dữ liệu, Phân loại ticket, So sánh phiên bản, ERP qua MCP) từ mức "demo chạy được" lên mức **vận hành được**: biết hệ thống có đang chạy không, có trả lời đúng không, có lộ dữ liệu không, tốn bao nhiêu, có ai dùng không, và khôi phục được khi hỏng.
 - Lý thuyết nền: [01-chuyen-nganh/07-van-hanh-bao-mat-chi-phi.md](01-chuyen-nganh/07-van-hanh-bao-mat-chi-phi.md). Tài liệu này là phần áp dụng vào project, không nhắc lại lý thuyết.
 - Quyết định liên quan:
@@ -8,7 +8,7 @@
   - ADR-003, ADR-008, ADR-009: phân quyền. Kế hoạch này **không đổi** luật quyền, chỉ thêm cách đo xem luật có bị thủng không.
   - ADR-005, ADR-006: OCR và STT không lưu file gốc. Kế hoạch giữ nguyên nguyên tắc đó.
 - Cần viết trước khi code:
-  - **ADR-011**: trace và log lưu ở đâu, ghi những gì, không ghi những gì (mục 4.3).
+  - **[ADR-011](adr/ADR-011-trace-va-log.md)** (đã viết): trace và log lưu ở đâu, ghi những gì, không ghi những gì (mục 4.3).
   - **ADR-012**: thời hạn lưu và xoá dữ liệu theo yêu cầu (mục 11).
 
 ## 1. Bài toán thật là gì

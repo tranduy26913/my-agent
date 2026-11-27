@@ -19,6 +19,7 @@ from datetime import date
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
 
+from app import tracing
 from app.config import settings
 from app.rag.acl import Principal, acl_sql
 from app.rag.embeddings import embed_query
@@ -90,6 +91,18 @@ def _explicit_doc_ids(db: Session, plan: QueryPlan, p: Principal) -> list[int]:
 
 
 def retrieve(
+    db: Session, question: str, p: Principal, as_of: date | None = None, top_k: int | None = None
+) -> list[Hit]:
+    """Tìm lai (vector + từ khoá + tài liệu được gọi tên), đã lọc ACL và hiệu lực. Ghi span rag.retrieve."""
+    with tracing.span("rag.retrieve", top_k=top_k or settings.rag_top_k) as s:
+        hits = _retrieve(db, question, p, as_of, top_k)
+        # Chỉ id và cờ Mật: nội dung chunk không vào trace (ADR-011 mục 4).
+        s.set(chunk_ids=[h.chunk_id for h in hits], hits=len(hits),
+              secret_hits=sum(h.is_secret for h in hits))
+        return hits
+
+
+def _retrieve(
     db: Session, question: str, p: Principal, as_of: date | None = None, top_k: int | None = None
 ) -> list[Hit]:
     from app.models import Chunk, Document

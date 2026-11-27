@@ -40,6 +40,11 @@ mcpServers:
       # email/mật khẩu thì LibreChat không có token để thay: biến giữ nguyên, knowledge-mcp bỏ qua dòng này.
       Authorization: "Bearer {{LIBRECHAT_OPENID_ACCESS_TOKEN}}"
       # Giai đoạn 6 đã gỡ X-User-Email và X-KB-Token: không có token Zitadel thì knowledge-mcp từ chối.
+    # ADR-011: mã tin nhắn của lượt chat đang chạy. knowledge-mcp và erp-mcp suy cùng một trace_id từ mã này, nên
+    # mọi tool trong một lượt chat nằm chung một trace. Khi LibreChat chỉ lấy danh sách tool thì các dòng này bị bỏ qua.
+    requestHeaders:
+      X-LibreChat-Message-Id: "{{LIBRECHAT_BODY_MESSAGEID}}"
+      X-LibreChat-Conversation-Id: "{{LIBRECHAT_BODY_CONVERSATIONID}}"
 
   # ERP giả lập của CTA (erp-mcp/, docs/14): dự án, tài chính, đơn hàng, QA/QC, bộ máy. Đây là đường DUY NHẤT để
   # chat đọc dữ liệu ERP. Chạy trên máy host: cd erp-mcp; .\.venv\Scripts\python -m erp_mcp.server
@@ -50,6 +55,9 @@ mcpServers:
     timeout: 30000 # chỉ truy vấn DB, không gọi LLM
     headers:
       Authorization: "Bearer {{LIBRECHAT_OPENID_ACCESS_TOKEN}}"
+    requestHeaders: # ADR-011, xem knowledge-mcp ở trên
+      X-LibreChat-Message-Id: "{{LIBRECHAT_BODY_MESSAGEID}}"
+      X-LibreChat-Conversation-Id: "{{LIBRECHAT_BODY_CONVERSATIONID}}"
 
 # Ngày 6 sẽ thêm hr-mcp vào mcpServers ở trên:
 #   hr-mcp:

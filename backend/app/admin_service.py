@@ -75,6 +75,16 @@ class AuditRow:
     summary: str
     highlight: str | None
     detail: dict
+    trace_id: str | None = None  # ADR-011: mở được trace của yêu cầu đã sinh ra dòng này
+
+
+def to_row(id_: int, ts: datetime, event: str, detail: dict | None, actor: str | None,
+           trace_id: str | None = None) -> AuditRow:
+    """Một dòng audit cho giao diện: detail đã lọc theo danh sách trắng của sự kiện."""
+    d = safe_detail(event, detail)
+    highlight = EVENTS[event][1] if event in EVENTS else None
+    return AuditRow(id_, ts, event, actor or "hệ thống", event_label(event), summarize(event, d), highlight,
+                    d, trace_id)
 
 
 @dataclass(frozen=True)
@@ -145,7 +155,7 @@ def list_audit(
     limit = max(1, min(limit, 200))
     actor_expr = _actor_expr()
     stmt = (
-        select(AuditLog.id, AuditLog.ts, AuditLog.event, AuditLog.detail, actor_expr)
+        select(AuditLog.id, AuditLog.ts, AuditLog.event, AuditLog.detail, actor_expr, AuditLog.trace_id)
         .order_by(AuditLog.id.desc())
         .limit(limit + 1)
     )
@@ -163,22 +173,7 @@ def list_audit(
     rows = db.execute(stmt).all()
     more = len(rows) > limit
     rows = rows[:limit]
-    items = []
-    for id_, ts, event, detail, actor_name in rows:
-        d = safe_detail(event, detail)
-        highlight = EVENTS[event][1] if event in EVENTS else None
-        items.append(
-            AuditRow(
-                id_,
-                ts,
-                event,
-                actor_name or "hệ thống",
-                event_label(event),
-                summarize(event, d),
-                highlight,
-                d,
-            )
-        )
+    items = [to_row(*r) for r in rows]
     counts = dict(db.execute(select(AuditLog.event, func.count()).group_by(AuditLog.event)).all())
     return AuditPage(items, items[-1].id if more and items else None, counts)
 

@@ -15,6 +15,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
+from app import tracing
 from app.api import (
     admin,
     admin_users,
@@ -46,11 +47,14 @@ async def lifespan(app: FastAPI):
     threading.Thread(target=stt_jobs.startup, name="stt-startup", daemon=True).start()
     threading.Thread(target=prompt_service.startup, name="prompts-startup", daemon=True).start()
     threading.Thread(target=compare_service.startup, name="compare-startup", daemon=True).start()
+    threading.Thread(target=tracing.startup, name="trace-startup", daemon=True).start()
     yield
+    tracing.shutdown()
 
 
 def create_app() -> FastAPI:
     app = FastAPI(title="CTA Agent Platform API", version="0.1.0", lifespan=lifespan)
+    app.add_middleware(tracing.TraceMiddleware)  # ADR-011: mỗi request một span gốc http.request
     app.include_router(health.router)
     app.include_router(ocr.router, prefix="/api/ocr")
     app.include_router(stt.router, prefix="/api/stt")

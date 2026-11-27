@@ -33,6 +33,10 @@ class Settings(BaseSettings):
     env: str = "prod"
     dev_tokens: str = ""
 
+    # ADR-011: nơi ghi span (bảng trace_spans của backend), vd postgresql+psycopg://agent:agent@127.0.0.1:5433/agent.
+    # Rỗng = không ghi span; trace_id vẫn có trong audit_logs của ERP.
+    trace_database_url: str = ""
+
     # Cắt bớt danh sách dài trả cho model chat (model nhỏ, ngữ cảnh ngắn).
     max_rows: int = 30
 

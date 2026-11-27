@@ -13,6 +13,11 @@ class Settings(BaseSettings):
     # Tách hẳn khỏi vectordb của LibreChat: kho tri thức doanh nghiệp có ACL riêng.
     database_url: str = "postgresql+psycopg://agent:agent@localhost:5433/agent"
 
+    # --- Trace (ADR-011) ---
+    # Mỗi yêu cầu một trace_id, mỗi bước một span, ghi vào bảng trace_spans (không ghi nội dung, chỉ số đo).
+    trace_enabled: bool = True
+    trace_sample_rate: float = 1.0  # 0..1, lấy mẫu theo trace_id: giữ cả trace hoặc bỏ cả trace
+
     # --- LLM ---
     # claude: gọi Claude API qua Anthropic SDK | fake: chạy offline không cần API key (demo/test)
     # local: model cục bộ qua API tương thích OpenAI (LocalAI), hiện chỉ dùng cho bước sinh câu trả lời RAG

@@ -12,13 +12,14 @@ import {
   MailCheck,
   Mic,
   NotebookText,
+  Plug,
   ScanText,
   ScrollText,
   Search,
   Server,
   UserCog,
   Users,
-  Plug,
+  Waypoints,
   type LucideIcon,
 } from "lucide-react";
 
@@ -69,6 +70,7 @@ export const NAV: NavItem[] = [
   { href: "/admin/users", label: "Tài khoản", icon: Users, group: "admin", roles: ["admin"], description: "Tạo, khoá, đặt lại mật khẩu.", ready: true },
   { href: "/admin/audit", label: "Nhật ký", icon: ScrollText, group: "admin", roles: ["admin"], description: "Ai đã làm gì, lúc nào.", ready: true },
   { href: "/admin/usage", label: "Chi phí", icon: BarChart3, group: "admin", roles: ["admin"], description: "Lượt gọi và chi phí theo người, theo model.", ready: true },
+  { href: "/admin/traces", label: "Trace", icon: Waypoints, group: "admin", roles: ["admin"], description: "Từng bước của một yêu cầu: công cụ, model, thời gian.", ready: true },
 ];
 
 export const GROUP_LABEL: Record<NavGroup, string | null> = {

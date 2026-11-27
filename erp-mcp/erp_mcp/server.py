@@ -20,10 +20,10 @@ from mcp.server.mcpserver import Context, MCPServer
 from mcp.server.transport_security import TransportSecuritySettings
 from sqlalchemy import text
 
-from erp_mcp import authz, service
+from erp_mcp import authz, service, tracing
 from erp_mcp.auth import AuthError, dev_token_map, email_from_headers, get_verifier
 from erp_mcp.config import settings
-from erp_mcp.db import SessionLocal
+from erp_mcp.db import SessionLocal, engine
 from erp_mcp.models import AuditLog
 from erp_mcp.render import render_overview, render_result
 
@@ -46,8 +46,12 @@ def _email(ctx: Context) -> str:
 
 def _audit(db, email: str, tool: str, args: dict, event: str, project: str | None, detail: str) -> None:
     db.add(AuditLog(at=datetime.now(), email=email, tool=tool, args=json.dumps(args, ensure_ascii=False),
-                    event=event, project_code=project, detail=detail[:2000]))
+                    event=event, project_code=project, detail=detail[:2000],
+                    trace_id=tracing.current_trace_id()))
     db.commit()
+    if s := tracing.current():
+        s.set(event=event, project=project)
+        s.user_email = s.user_email or email
 
 
 def run_tool(email: str, tool: str, args: dict, fn) -> str:
@@ -66,11 +70,15 @@ def run_tool(email: str, tool: str, args: dict, fn) -> str:
 
 
 async def _call(ctx: Context, tool: str, args: dict, fn) -> str:
-    try:
-        email = _email(ctx)
-    except AuthError as e:
-        return f"Từ chối truy cập: {e}."
-    return await anyio.to_thread.run_sync(run_tool, email, tool, args, fn)
+    with tracing.tool_span(dict(ctx.headers or {}), tool) as s:
+        try:
+            email = _email(ctx)
+        except AuthError as e:
+            s.set(auth="denied")
+            return f"Từ chối truy cập: {e}."
+        s.user_email = email
+        # anyio sao chép contextvars sang luồng: _audit() trong run_tool thấy span này.
+        return await anyio.to_thread.run_sync(run_tool, email, tool, args, fn)
 
 
 def _result(res: service.Result, project: str | None = None):
@@ -170,6 +178,7 @@ def create_app() -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
+        tracing.ensure_audit_column(engine)  # DB tạo trước ADR-011 chưa có cột trace_id
         if get_verifier() is None and not dev_token_map():
             log.warning("OIDC chưa cấu hình (ERP_OIDC_ISSUER, ERP_OIDC_PROJECT_ID): mọi lời gọi tool sẽ bị từ chối")
         async with mcp.session_manager.run():

@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
-import { RotateCcw, ScrollText, TriangleAlert } from "lucide-react";
+import { RotateCcw, ScrollText, TriangleAlert, Waypoints } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -43,7 +43,7 @@ function detailText(item: AuditItem): string {
 }
 
 /** Nội dung trang Nhật ký: bộ lọc + bảng + "Tải thêm". Không gồm khung portal (src/shell). */
-export function AuditPage({ api }: { api: AuditApi }) {
+export function AuditPage({ api, traceHref }: { api: AuditApi; traceHref?: (traceId: string) => string }) {
   const [query, setQuery] = useState<AuditQuery>(EMPTY_QUERY);
   const filtered = Object.values(query).some(Boolean);
 
@@ -148,6 +148,12 @@ export function AuditPage({ api }: { api: AuditApi }) {
                       {/* Điện thoại không đủ chỗ cho cột riêng: đưa người thực hiện xuống dưới nội dung */}
                       <p className="truncate text-xs text-muted-foreground sm:hidden">{item.actor}</p>
                       {detailText(item) ? <p className="text-xs text-muted-foreground">{detailText(item)}</p> : null}
+                      {item.traceId && traceHref ? (
+                        <a href={traceHref(item.traceId)} className="mt-0.5 inline-flex items-center gap-1 text-xs text-primary hover:underline">
+                          <Waypoints className="size-3" />
+                          Xem trace
+                        </a>
+                      ) : null}
                     </TableCell>
                   </TableRow>
                 ))}

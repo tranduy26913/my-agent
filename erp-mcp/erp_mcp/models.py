@@ -270,3 +270,5 @@ class AuditLog(Base):
     event: Mapped[str] = mapped_column(String(30))  # project_view | project_denied | data_list | auth_denied
     project_code: Mapped[str | None] = mapped_column(String(20))
     detail: Mapped[str] = mapped_column(Text)
+    # ADR-011: cùng trace_id với các bước khác của lượt chat (knowledge-mcp, backend).
+    trace_id: Mapped[str | None] = mapped_column(String(32), index=True, nullable=True)

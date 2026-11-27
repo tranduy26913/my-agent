@@ -9,6 +9,7 @@ import re
 
 import httpx
 
+from app import tracing
 from app.llm.base import LLMResponse, Usage
 
 _THINK = re.compile(r"<think>.*?</think>", re.DOTALL)
@@ -45,13 +46,22 @@ class LocalClient:
                 "json_schema": {"name": "answer", "strict": True, "schema": schema},
             },
         }
-        r = self._http.post(f"{self.base_url}/chat/completions", json=body)
-        r.raise_for_status()
-        data = r.json()
+        with tracing.span("llm.call", **{"gen_ai.system": "local", "gen_ai.request.model": self._model,
+                                          "gen_ai.request.max_tokens": self._max_tokens}) as s:
+            r = self._http.post(
+                f"{self.base_url}/chat/completions", json=body, headers=tracing.outgoing_headers()
+            )
+            s.set(**{"http.response.status_code": r.status_code})
+            r.raise_for_status()
+            data = r.json()
+            u = data.get("usage") or {}
+            finish = [c.get("finish_reason") for c in data.get("choices", [])]
+            s.set(**{"gen_ai.usage.input_tokens": u.get("prompt_tokens", 0),
+                     "gen_ai.usage.output_tokens": u.get("completion_tokens", 0),
+                     "gen_ai.response.finish_reasons": finish})
         text = _THINK.sub("", data["choices"][0]["message"]["content"] or "").strip()
         # Phòng khi model bọc JSON trong ```json ... ```
         text = re.sub(r"^```(?:json)?\s*|\s*```$", "", text)
-        u = data.get("usage") or {}
         # strict=False: model nhỏ hay chèn ký tự xuống dòng thô vào giữa chuỗi (nhất là khi chép lại câu trích có
         # dấu ngoặc kép); chặt chẽ ở đây chỉ làm hỏng cả câu trả lời, schema đã đảm bảo cấu trúc.
         return json.loads(text, strict=False), Usage(

@@ -12,6 +12,7 @@ from collections.abc import Iterator
 
 import httpx
 
+from app import tracing
 from app.config import settings
 from app.stt.engines.base import Segment
 
@@ -46,7 +47,9 @@ class WhisperEngine:
         params = {"language": language} if language else {}
         with self._http() as c, open(audio_path, "rb") as f:
             with c.stream(
-                "POST", f"{self._base()}/transcribe", params=params, files={"file": ("audio.wav", f, "audio/wav")}, timeout=timeout
+                "POST", f"{self._base()}/transcribe", params=params,
+                files={"file": ("audio.wav", f, "audio/wav")},
+                timeout=timeout, headers=tracing.outgoing_headers(),
             ) as r:
                 if r.status_code != 200:
                     r.read()

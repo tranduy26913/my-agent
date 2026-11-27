@@ -46,9 +46,21 @@ const ROUTES: Rule[] = [
   { path: "admin/users", methods: ["GET", "POST"], roles: [ROLE_ADMIN] },
   { path: "admin/audit", methods: ["GET"], roles: [ROLE_ADMIN] },
   { path: "admin/usage", methods: ["GET"], roles: [ROLE_ADMIN] },
+  // Trace (ADR-011): chỉ số đo của từng yêu cầu, kèm dòng Nhật ký cùng trace (đã lọc như trang Nhật ký).
+  { path: "admin/traces", methods: ["GET"], roles: [ROLE_ADMIN] },
 ];
 
 type Ctx = { params: Promise<{ path: string[] }> };
+
+/**
+ * ADR-011: mỗi request qua BFF mở một trace mới theo W3C Trace Context. Backend nhận `traceparent`, dùng làm mã
+ * trace cho mọi bước phía sau (audit, LLM, RAG, SQL) và trả lại `x-trace-id`.
+ */
+function newTraceparent(): string {
+  const hex = (bytes: number) =>
+    Array.from(crypto.getRandomValues(new Uint8Array(bytes)), (b) => b.toString(16).padStart(2, "0")).join("");
+  return `00-${hex(16)}-${hex(8)}-01`;
+}
 
 function problem(status: number, detail: string) {
   return Response.json({ detail }, { status });
@@ -74,6 +86,7 @@ async function proxy(req: NextRequest, ctx: Ctx): Promise<Response> {
   const contentType = req.headers.get("content-type");
   if (contentType) headers.set("content-type", contentType);
   headers.set("authorization", `Bearer ${accessToken}`);
+  headers.set("traceparent", newTraceparent());
 
   const hasBody = req.method !== "GET" && req.method !== "HEAD";
   let upstream: Response;
@@ -94,6 +107,9 @@ async function proxy(req: NextRequest, ctx: Ctx): Promise<Response> {
   const out = new Headers();
   const upstreamType = upstream.headers.get("content-type");
   if (upstreamType) out.set("content-type", upstreamType);
+  // Mã trace để báo lỗi: người dùng gửi mã này, admin mở được đúng trace ở /admin/traces.
+  const traceId = upstream.headers.get("x-trace-id");
+  if (traceId) out.set("x-trace-id", traceId);
   return new Response([204, 205, 304].includes(upstream.status) ? null : upstream.body, {
     status: upstream.status,
     headers: out,

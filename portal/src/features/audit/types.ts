@@ -20,6 +20,8 @@ export interface AuditItem {
   summary: string;
   highlight: Highlight;
   detail: Record<string, unknown>;
+  /** ADR-011: mã trace của yêu cầu đã sinh ra dòng này; null với dòng ghi trước khi có trace */
+  traceId?: string | null;
 }
 
 export interface AuditQuery {

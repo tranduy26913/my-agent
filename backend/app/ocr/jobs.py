@@ -21,6 +21,7 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
+from app import tracing
 from app.config import settings
 from app.llm.base import Usage
 from app.observability import DbAuditSink, record_usage
@@ -108,7 +109,7 @@ def create(db: Session, user: UserInfo, data: bytes, *, engine: str | None, page
     )
     db.add(job)
     db.commit()
-    _submit(_run, job.id, user, data, engine_name, pages)
+    _submit(tracing.bind("job.ocr", _run, job_id=job.id), job.id, user, data, engine_name, pages)
     return job
 
 

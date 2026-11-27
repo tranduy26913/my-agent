@@ -25,6 +25,7 @@ from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
+from app import tracing
 from app.config import settings
 from app.db import get_db
 from app.rag.acl import Principal, load_principal
@@ -132,7 +133,9 @@ class OidcVerifier:
             verified = True  # _email_from_userinfo đã loại email chưa xác minh
         if verified is not True:
             raise OidcError("Email chưa được xác minh")
-        return Identity(sub=sub, email=str(email).strip().lower())
+        ident = Identity(sub=sub, email=str(email).strip().lower())
+        tracing.set_user(ident.email)  # ADR-011: mọi đường xác thực đi qua đây, span gốc biết người gọi
+        return ident
 
     def _email_from_userinfo(self, sub: str, token: str) -> str:
         """Access token JWT của Zitadel không có sẵn email: hỏi userinfo (luôn kiểm token còn hiệu lực)."""

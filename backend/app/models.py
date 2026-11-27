@@ -6,7 +6,8 @@
 - skills                       -> thư viện kỹ năng dùng chung (có duyệt)
 - experiences                  -> kho kinh nghiệm agent tự tích lũy (reflection)
 - conversations / messages     -> bộ nhớ ngắn hạn (lịch sử hội thoại)
-- audit_logs / usage_logs      -> lưu vết + kiểm soát chi phí
+- audit_logs / usage_logs      -> lưu vết + kiểm soát chi phí (cột trace_id nối với trace_spans, ADR-011)
+- trace_spans                  -> các bước của một yêu cầu: chỉ số đo, không nội dung (ADR-011)
 - ocr_jobs                     -> job OCR bất đồng bộ (kết quả tạm, tự hết hạn)
 - compare_runs                 -> kết quả so sánh hai phiên bản văn bản (tạm, tự hết hạn, để xuất docx)
 - feedback                     -> cải tiến liên tục dựa trên phản hồi người dùng
@@ -209,6 +210,8 @@ class AuditLog(Base):
     conversation_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
     event: Mapped[str] = mapped_column(String(32))  # llm_call | tool_call | tool_denied | refusal | ...
     detail: Mapped[dict] = mapped_column(JSONB, default=dict)
+    # Tự điền từ trace đang chạy (app/tracing.py, listener before_insert): không phải truyền ở từng chỗ ghi.
+    trace_id: Mapped[str | None] = mapped_column(String(32), index=True, nullable=True)
 
 
 class UsageLog(Base):
@@ -224,6 +227,28 @@ class UsageLog(Base):
     cache_read_tokens: Mapped[int] = mapped_column(Integer, default=0)
     cache_write_tokens: Mapped[int] = mapped_column(Integer, default=0)
     cost_usd: Mapped[float] = mapped_column(Float, default=0)
+    trace_id: Mapped[str | None] = mapped_column(String(32), index=True, nullable=True)
+
+
+class TraceSpan(Base):
+    """Một bước của một yêu cầu (ADR-011). Chỉ số đo, KHÔNG nội dung: câu hỏi và SQL nằm ở audit_logs,
+    nối bằng trace_id.
+
+    Cột kiểu portable (JSON, không phải JSONB) để test được trên SQLite và để erp-mcp ghi được bằng SQL thuần.
+    """
+
+    __tablename__ = "trace_spans"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    trace_id: Mapped[str] = mapped_column(String(32), index=True)
+    span_id: Mapped[str] = mapped_column(String(16))
+    parent_id: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    name: Mapped[str] = mapped_column(String(64))
+    service: Mapped[str] = mapped_column(String(32))
+    start_ts: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    duration_ms: Mapped[int] = mapped_column(Integer, default=0)
+    status: Mapped[str] = mapped_column(String(8), default="ok")  # ok | error
+    user_email: Mapped[str | None] = mapped_column(String(255), nullable=True, index=True)
+    attrs: Mapped[dict] = mapped_column(JSON, default=dict)
 
 
 class Feedback(Base):

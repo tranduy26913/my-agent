@@ -12,7 +12,7 @@ from pydantic import BaseModel, ConfigDict
 from pydantic.alias_generators import to_camel
 from sqlalchemy.orm import Session
 
-from app import admin_service
+from app import admin_service, trace_service
 from app.api.deps import Actor, get_admin, get_db
 from app.config import settings
 
@@ -32,6 +32,7 @@ class AuditItemOut(CamelModel):
     summary: str
     highlight: str | None
     detail: dict
+    trace_id: str | None = None
 
 
 class AuditPageOut(CamelModel):
@@ -116,4 +117,76 @@ def usage(
         by_model=out(r.by_model),
         by_purpose=out(r.by_purpose),
         by_day=out(r.by_day),
+    )
+
+
+# ---------------------------------------------------------------- trace (ADR-011)
+
+
+class TraceSummaryOut(CamelModel):
+    trace_id: str
+    start_ts: datetime
+    duration_ms: int
+    spans: int
+    errors: int
+    root: str
+    services: list[str]
+    user_email: str | None
+
+
+class TraceListOut(CamelModel):
+    items: list[TraceSummaryOut]
+    next_cursor: str | None
+
+
+class SpanOut(CamelModel):
+    span_id: str
+    parent_id: str | None
+    name: str
+    service: str
+    start_ts: datetime
+    duration_ms: int
+    status: str
+    user_email: str | None
+    attrs: dict
+
+
+class TraceDetailOut(CamelModel):
+    trace_id: str
+    spans: list[SpanOut]
+    audit: list[AuditItemOut]
+
+
+@router.get("/traces", response_model=TraceListOut)
+def traces(
+    user: str | None = Query(default=None, max_length=100, description="Một phần email người gọi"),
+    service: str | None = Query(default=None, pattern=r"^[a-z0-9-]{1,32}$"),
+    only_errors: bool = Query(default=False, alias="onlyErrors"),
+    since: date | None = None,
+    until: date | None = None,
+    before: datetime | None = Query(default=None, description="Con trỏ phân trang: startTs của trace cuối"),
+    limit: int = Query(default=50, ge=1, le=200),
+    _admin: Actor = Depends(get_admin),
+    db: Session = Depends(get_db),
+) -> TraceListOut:
+    if since and until and since > until:
+        raise HTTPException(422, "Ngày bắt đầu phải trước hoặc bằng ngày kết thúc")
+    r = trace_service.list_traces(db, user=user, service=service, only_errors=only_errors, since=since,
+                                  until=until, before=before, limit=limit)
+    return TraceListOut(items=[TraceSummaryOut(**vars(t)) for t in r.items], next_cursor=r.next_cursor)
+
+
+@router.get("/traces/{trace_id}", response_model=TraceDetailOut)
+def trace_detail(
+    trace_id: str, _admin: Actor = Depends(get_admin), db: Session = Depends(get_db)
+) -> TraceDetailOut:
+    if not trace_service.TRACE_ID.match(trace_id):
+        raise HTTPException(422, "Mã trace phải gồm 32 ký tự 0-9, a-f")
+    t = trace_service.get_trace(db, trace_id)
+    if t is None:
+        raise HTTPException(404, "Không có trace này (có thể đã hết hạn lưu hoặc chưa ghi xong)")
+    return TraceDetailOut(
+        trace_id=t.trace_id,
+        spans=[SpanOut(**vars(s)) for s in t.spans],
+        audit=[AuditItemOut(**vars(a)) for a in t.audit],
     )

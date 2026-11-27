@@ -12,6 +12,7 @@ ngân sách chi phí, giới hạn số bước, xử lý refusal/pause_turn.
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
+from app import tracing
 from app.agent.prompts import SYSTEM_PROMPT
 from app.agent.tools import ToolContext, ToolRegistry
 from app.llm.base import LLMClient, Usage
@@ -89,7 +90,11 @@ class AgentRunner:
             # Thực thi tool. Tất cả tool_result trả về trong MỘT user message (hỗ trợ parallel tool use).
             tool_results: list[dict] = []
             for call in resp.tool_calls:
-                r = self.registry.execute(ctx, call.name, call.input)
+                with tracing.span("agent.tool", tool=call.name, step=step) as s:
+                    r = self.registry.execute(ctx, call.name, call.input)
+                    s.set(denied=r.denied, is_error=r.is_error)
+                    if r.is_error:
+                        s.error("tool_error")
                 event = "tool_denied" if r.denied else "tool_call"
                 self.audit.log(event, {
                     "step": step, "tool": call.name, "input": call.input,

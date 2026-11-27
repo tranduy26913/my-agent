@@ -4,6 +4,7 @@ import json
 
 import anthropic
 
+from app import tracing
 from app.llm.base import LLMResponse, ToolCall, Usage
 
 FALLBACK_BETA = "server-side-fallback-2026-07-01"
@@ -20,6 +21,18 @@ class ClaudeClient:
         self.client = anthropic.Anthropic(api_key=settings.anthropic_api_key or None, max_retries=3)
 
     def _create(self, **kwargs):
+        with tracing.span("llm.call", **{"gen_ai.system": "anthropic", "gen_ai.request.model": self.model,
+                                          "gen_ai.request.max_tokens": kwargs.get("max_tokens")}) as s:
+            resp = self._create_raw(**kwargs)
+            u = self._usage(resp)
+            s.set(**{"gen_ai.response.model": getattr(resp, "model", None),
+                     "gen_ai.response.finish_reasons": [resp.stop_reason],
+                     "gen_ai.usage.input_tokens": u.input_tokens,
+                     "gen_ai.usage.output_tokens": u.output_tokens,
+                     "gen_ai.usage.cache_read_tokens": u.cache_read_tokens})
+            return resp
+
+    def _create_raw(self, **kwargs):
         # Prompt caching tự động: phần prefix (tools + system + lịch sử) được cache giữa các bước
         # của agent loop -> giảm mạnh chi phí input token.
         kwargs.setdefault("cache_control", {"type": "ephemeral"})

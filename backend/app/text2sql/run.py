@@ -17,6 +17,7 @@ from functools import lru_cache
 
 from sqlalchemy import Engine, create_engine, text
 
+from app import tracing
 from app.config import settings
 from app.hr.authz import INACTIVE, permissions, scopes_of
 from app.rag.acl import Principal
@@ -124,6 +125,16 @@ def execute_as_reader(
     token: uuid.UUID | None, sql: str, max_rows: int, reader: Engine | None = None
 ) -> QueryResult:
     """Chạy `sql` bằng ai_reader với token đã cấp. Tách riêng để test tấn công gọi thẳng (bỏ qua guard)."""
+    # Span không ghi câu SQL hay dữ liệu: câu SQL đã nằm trong audit cùng trace_id (ADR-011 mục 4).
+    with tracing.span("db.query", **{"db.system": "postgresql", "db.user": "ai_reader"}) as s:
+        res = _execute_as_reader(token, sql, max_rows, reader)
+        s.set(rows=len(res.rows), truncated=res.truncated, columns=len(res.columns))
+        return res
+
+
+def _execute_as_reader(
+    token: uuid.UUID | None, sql: str, max_rows: int, reader: Engine | None = None
+) -> QueryResult:
     with (reader or reader_engine()).connect() as conn, conn.begin():
         if token is not None:
             # set_config(..., true) = SET LOCAL: tự mất khi transaction kết thúc -> pool không giữ token cũ.
