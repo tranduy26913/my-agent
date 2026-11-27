@@ -9,7 +9,7 @@
   - ADR-001: quy tắc lọc quyền hai bản (SQL + Python) để kiểm chéo. Ở đây dùng lại **khuôn**, không dùng lại bảng `documents`.
   - ADR-003: vai trò `truong-phong` có phạm vi `:dept`. Dùng cho việc duyệt skill của phòng.
   - ADR-011: trace. Mỗi lần chat dùng skill phải ghi được skill nào, **phiên bản nào**.
-- Cần viết trước khi code: **ADR-012 phạm vi chia sẻ của thư viện** (mục 4 là bản phác; khi lệch nhau thì ADR là bản đúng).
+- Cần viết trước khi code: **[ADR-012](adr/ADR-012-pham-vi-chia-se-thu-vien.md)** (đã chốt 2026-11-27): phạm vi chia sẻ, luồng duyệt, nút Thử, chấm đỏ cho người duyệt, giới hạn 50 skill riêng. Mục 4–5 dưới đây là bản phác; khi lệch nhau thì ADR-012 là bản đúng. Điểm ADR đã làm rõ hơn bản phác: duyệt **theo từng phòng**, nên version đang xuất bản được lưu theo từng phòng (`library_item_departments.published_version_id`).
 
 ## 1. Prompt và skill khác nhau ở đâu
 
@@ -47,12 +47,14 @@ library_items
   id, kind ('prompt' | 'skill'), title, description, category, official
   scope ('all' | 'dept' | 'private')
   status ('draft' | 'pending' | 'published' | 'rejected')   -- mục 5
-  current_version_id
+  published_version_id            -- dùng cho scope all/private và cho prompt
+  locked, locked_reason
   author_email, author_name, author_department   -- chụp lúc tạo, để biết "phòng của tác giả"
   created_at, updated_at
 
 library_item_departments          -- chỉ dùng khi scope = 'dept'
   item_id, department             -- bảng nối thay vì ARRAY: chạy được trên SQLite trong test
+  published_version_id            -- bản trưởng phòng này đã duyệt cho phòng mình (ADR-012 điểm 3)
 
 library_item_versions             -- bắt buộc với skill, prompt dùng cũng được
   id, item_id, version (1,2,3...), body, files (JSON: tên + nội dung tệp tham chiếu)
@@ -62,7 +64,7 @@ library_item_versions             -- bắt buộc với skill, prompt dùng cũn
 Ghi chú:
 
 - Prompt cũ chuyển sang `kind='prompt'`, `scope='all'`, `status='published'`. Hành vi hiện tại giữ nguyên.
-- `body` của prompt cũ chuyển vào version 1. API trả `body` của `current_version`, nên frontend gần như không đổi.
+- `body` của prompt cũ chuyển vào version 1. API trả `body` của version người xem được thấy (ADR-012 điểm 3), nên frontend gần như không đổi.
 - Tệp tham chiếu của skill: giới hạn chữ thuần (md/txt/csv), tổng ≤ 64 KB. Không cho tệp chạy được (script). Skill trong hệ thống này **chỉ là hướng dẫn**, không có code.
 
 ## 4. Luật phạm vi (bản phác của ADR-012)
@@ -100,10 +102,10 @@ Cài đặt hai bản:
 | Phạm vi | Prompt | Skill |
 |---|---|---|
 | `private` | Xuất bản ngay | Xuất bản ngay |
-| `dept` | Xuất bản ngay | **Trưởng phòng** của mỗi phòng trong danh sách duyệt (một người duyệt là đủ cho phòng đó) |
+| `dept` | Xuất bản ngay | **Trưởng phòng** của từng phòng duyệt cho phòng mình; phòng nào duyệt xong thì phòng đó dùng được |
 | `all` | Xuất bản ngay (như hiện tại) | **Admin** duyệt |
 
-- Sửa nội dung skill đã xuất bản: tạo version mới ở trạng thái `pending`, mọi người **vẫn dùng version cũ** cho tới khi được duyệt. Đây là lý do `current_version_id` tách khỏi version mới nhất.
+- Sửa nội dung skill đã xuất bản: tạo version mới ở trạng thái `pending`, mọi người **vẫn dùng version cũ** cho tới khi được duyệt. Đây là lý do version đang xuất bản (`published_version_id`) tách khỏi version mới nhất.
 - Người duyệt thấy **diff** giữa hai version. Có thể dùng lại phần so sánh của tool So sánh phiên bản (docs/12).
 - Lúc duyệt chạy kiểm tra tự động trước (mục 6) và hiện kết quả cho người duyệt. Máy cảnh báo, người quyết định.
 
@@ -129,7 +131,7 @@ Hai tool mới trong `app/knowledge_mcp.py`:
 | Tool | Vào | Ra |
 |---|---|---|
 | `find_skills(query)` | câu mô tả việc cần làm | tối đa 5 skill khớp: `id`, `tên`, `mô tả`, phạm vi. **Không có phần hướng dẫn** |
-| `load_skill(skill_id)` | id lấy từ `find_skills` | hướng dẫn của `current_version` (đã bọc, mục 6.2) + danh sách tệp tham chiếu |
+| `load_skill(skill_id)` | id lấy từ `find_skills` | hướng dẫn của version đã xuất bản cho người chat (đã bọc, mục 6.2) + danh sách tệp tham chiếu |
 | (tuỳ chọn) `read_skill_file(skill_id, name)` | | một tệp tham chiếu |
 
 - Tìm: bản đầu dùng tìm chữ trên `title + description` (ILIKE như hiện tại). Khi số skill lớn thì nhúng `description` bằng embedding sẵn có của RAG và tìm theo nghĩa.
@@ -168,7 +170,7 @@ Giao diện `/tools/prompt` (tên trên menu đổi thành "Thư viện prompt v
 
 ## 10. Thứ tự làm
 
-1. Viết ADR-012 (mục 4, 5), chốt các câu hỏi ở bảng mục 4.
+1. ~~Viết ADR-012~~ (đã chốt 2026-11-27).
 2. Migration: thêm cột `kind/scope/status/author_department`, hai bảng `departments`, `versions`; chuyển dữ liệu cũ. Test quyền so chéo **trước** khi sửa API.
 3. API: lọc quyền, scope, versions. Giữ `/api/prompts` chạy như cũ.
 4. Giao diện: tab, bộ lọc, form phạm vi.
