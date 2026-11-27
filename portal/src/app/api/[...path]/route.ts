@@ -34,6 +34,8 @@ const ROUTES: Rule[] = [
   { path: "data", methods: ["GET", "POST"] },
   // Phân loại ticket/email + soạn nháp trả lời: mọi nhân viên. Không gửi thư, không ghi dữ liệu nghiệp vụ nào.
   { path: "triage", methods: ["GET", "POST"] },
+  // So sánh phiên bản văn bản: mọi nhân viên; backend kiểm quyền xem CẢ HAI bản và chỉ chủ lần so sánh được xem/xuất.
+  { path: "compare", methods: ["GET", "POST"] },
   // Thư viện prompt: mọi nhân viên xem và thêm; backend kiểm quyền sửa/xoá (người tạo hoặc admin).
   { path: "prompts", methods: ["GET", "POST", "PUT", "DELETE"] },
   // OCR: mọi người đã đăng nhập; backend kiểm tra nhân viên và chỉ cho xem job của chính mình.

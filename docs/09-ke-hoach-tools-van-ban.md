@@ -1,6 +1,6 @@
 # Kế hoạch 4 tool xử lý văn bản (soạn, dịch, trích xuất, so sánh)
 
-- Trạng thái: **kế hoạch, chưa làm** (viết 2026-11-24).
+- Trạng thái: **kế hoạch** (viết 2026-11-24). Tool 7 (so sánh) đã code ngày 2026-11-25, xem [docs/12](12-so-sanh-phien-ban.md), kèm các chỗ làm khác kế hoạch ở mục 5 của file đó. Ba tool còn lại chưa làm.
 - Các tool:
   - (3) Soạn văn bản hành chính
   - (5) Dịch giữ định dạng
@@ -53,7 +53,7 @@ app/docio/
   structure.py tách Chương / Điều / Khoản theo heading + regex "Điều \d+"
 ```
 
-- Viết ADR-007 trước khi làm, để chốt hai điểm:
+- ADR-007 ([adr/ADR-007-docio-doc-ghi-van-ban.md](adr/ADR-007-docio-doc-ghi-van-ban.md)) đã viết ngày 2026-11-25 (đề xuất, chưa có mã); nó chốt hai điểm sau:
   - Thư viện dùng: python-docx + docxtpl, hay LibreOffice headless để chuyển định dạng.
   - Phạm vi định dạng giữ được ở bản đầu: docx và md. Để sau: pptx, xlsx, PDF giữ bố cục.
 - **Lưu ý thật:** PDF scan dịch xong **không thể** trả lại đúng bố cục PDF. Bản đầu chỉ xuất docx hoặc md, và giao diện phải ghi rõ điều này.
@@ -245,6 +245,8 @@ app/docio/
   - Thời gian mỗi trang.
 
 ## 5. Tool 7: So sánh hai phiên bản văn bản
+
+> **Đã làm** (2026-11-25): xem [docs/12](12-so-sanh-phien-ban.md). Mục dưới giữ nguyên là kế hoạch ban đầu; docs/12 ghi rõ chỗ khác (mức độ do code tính, ghép Điều không dùng embedding, chưa có đầu vào upload).
 
 **Dữ liệu thử có sẵn:** `CTA-QC-002` (2024) → `CTA-QC-003` (2026). Có `thay_the: CTA-QC-002`, `hieu_luc_tu`, `phien_ban`, và cột `supersedes` / `effective_from` / `effective_to` trong bảng `documents`.
 

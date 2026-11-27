@@ -5,6 +5,7 @@ import {
   ChartColumn,
   FileText,
   Gauge,
+  GitCompareArrows,
   House,
   KeyRound,
   Library,
@@ -58,6 +59,7 @@ export const NAV: NavItem[] = [
   { href: "/tools/danh-ba", label: "Danh bạ", icon: BookUser, group: "tools", description: "Tìm đồng nghiệp theo tên, phòng ban.", ready: true, hidden: true },
   { href: "/tools/hoi-du-lieu", label: "Hỏi dữ liệu", icon: ChartColumn, group: "tools", description: "Hỏi số liệu phép, đơn nghỉ bằng tiếng Việt.", ready: true },
   { href: "/tools/phan-loai", label: "Phân loại thư", icon: MailCheck, group: "tools", description: "Phân loại email, ticket và soạn nháp trả lời.", ready: true },
+  { href: "/tools/so-sanh", label: "So sánh phiên bản", icon: GitCompareArrows, group: "tools", description: "So hai phiên bản của một văn bản: Điều nào sửa, con số nào đổi.", ready: true },
   { href: "/tools/ocr", label: "OCR", icon: ScanText, group: "tools", description: "Lấy văn bản từ ảnh hoặc PDF.", ready: true },
 
   { href: "/tools/ghi-am", label: "Ghi âm", icon: Mic, group: "tools", description: "Chuyển ghi âm cuộc họp thành văn bản.", ready: true },

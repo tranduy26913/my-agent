@@ -110,6 +110,21 @@ class Settings(BaseSettings):
     triage_max_tokens: int = 700
     triage_max_chars: int = 6000  # cắt phần thân gửi cho LLM (ngữ cảnh model nhỏ ngắn)
 
+    # --- docio: đọc/ghi tệp văn bản (ADR-007 mục 5). Dung lượng tệp dùng lại ocr_max_mb ---
+    docio_max_unzipped_mb: float = 100.0  # tổng dung lượng SAU giải nén của một docx (chặn zip bomb)
+    docio_max_entries: int = 2000  # số mục trong zip
+    docio_max_ratio: int = 300  # tỉ lệ nén tối đa của một mục lớn hơn 1 MB sau giải nén
+    docio_max_blocks: int = 20_000  # số đoạn + bảng tối đa của một văn bản
+
+    # --- So sánh phiên bản văn bản (docs/12) ---
+    # Phần TÌM thay đổi là code, không dùng model. Model chỉ viết lời giải thích từng thay đổi.
+    # local = model trên máy (mặc định: quy chế lương, hợp đồng có thể là tài liệu Mật) | claude = chỉ khi chủ động
+    # bật; khi đó văn bản Mật vẫn được so sánh nhưng KHÔNG có lời giải thích (nội dung không đi ra ngoài máy).
+    compare_llm: str = "local"
+    compare_max_tokens: int = 500
+    compare_max_explain: int = 12  # số thay đổi được giải thích mỗi lần so sánh (mỗi cái một lần gọi model)
+    compare_ttl_days: int = 7  # kết quả lưu tạm để xuất docx, tự hết hạn
+
     # --- Knowledge base (knowledge-mcp) ---
     kb_dir: str = "../data/knowledge"
     # /api/kb: bản gốc tài liệu upload (<sha256>.<đuôi>), cần cho reindex. Tương đối theo thư mục chạy.

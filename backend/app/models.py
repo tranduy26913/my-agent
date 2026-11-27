@@ -8,6 +8,7 @@
 - conversations / messages     -> bộ nhớ ngắn hạn (lịch sử hội thoại)
 - audit_logs / usage_logs      -> lưu vết + kiểm soát chi phí
 - ocr_jobs                     -> job OCR bất đồng bộ (kết quả tạm, tự hết hạn)
+- compare_runs                 -> kết quả so sánh hai phiên bản văn bản (tạm, tự hết hạn, để xuất docx)
 - feedback                     -> cải tiến liên tục dựa trên phản hồi người dùng
 """
 
@@ -299,4 +300,20 @@ class SttJob(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+
+
+class CompareRun(Base):
+    """Kết quả một lần so sánh phiên bản văn bản (docs/12), lưu tạm để xuất docx. Chỉ chủ lần so sánh đọc được.
+
+    Có thể chứa trích đoạn tài liệu Mật nên tự hết hạn (`expires_at`). Cột kiểu portable (JSON) để test được trên SQLite.
+    """
+
+    __tablename__ = "compare_runs"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)  # uuid4 hex, không đoán được
+    user_id: Mapped[int] = mapped_column(Integer, index=True)  # employees.id
+    left_doc_id: Mapped[str] = mapped_column(String(64))
+    right_doc_id: Mapped[str] = mapped_column(String(64))
+    result: Mapped[dict] = mapped_column(JSON)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)

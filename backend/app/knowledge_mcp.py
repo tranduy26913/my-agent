@@ -29,7 +29,8 @@ mcp = MCPServer(
     instructions=(
         "Tra cứu quy chế, quy trình, chính sách, hướng dẫn nội bộ của Công ty A (CTA) bằng ask_knowledge, "
         "hỏi số liệu nghỉ phép (số dư phép, đơn nghỉ) bằng query_data, "
-        "và phân loại email/ticket kèm soạn nháp trả lời bằng triage_message. "
+        "phân loại email/ticket kèm soạn nháp trả lời bằng triage_message, "
+        "và so sánh hai phiên bản của một văn bản (sửa đổi, thay thế) bằng compare_versions. "
         "Kết quả đã được lọc theo quyền của người đang chat."
     ),
 )
@@ -220,6 +221,93 @@ async def triage_message(body: str, ctx: Context, subject: str = "") -> str:
         log.warning("%s", e)
         return f"Từ chối truy cập: {e}"
     return await anyio.to_thread.run_sync(_triage_sync, email, " ".join(subject.split())[:300], body[:20_000])
+
+
+def render_compare(r: dict, max_changes: int = 12) -> str:
+    """Kết quả so sánh -> văn bản cho model chat trình bày lại. Chỉ có phần code tìm được, không có lời giải thích
+    của model khác: model chat tự diễn đạt, nên phải nhắc nó giữ nguyên con số."""
+    left, right, c = r["left"], r["right"], r["counts"]
+
+    def head(v: dict) -> str:
+        eff = f"hiệu lực từ {v['effective_from']}" if v["effective_from"] else "chưa rõ ngày hiệu lực"
+        return f"{v['doc_id']} ({v['so_hieu'] or 'chưa có số hiệu'}, {eff})"
+
+    parts = [
+        f"So sánh bản cũ {head(left)} với bản mới {head(right)}.",
+        f"Tổng hợp: {c['sua']} mục sửa, {c['them']} mục thêm, {c['bo']} mục bỏ, {c['di_chuyen']} mục chỉ đổi số "
+        f"hoặc vị trí, {c['giu_nguyen']} mục giữ nguyên.",
+    ]
+    shown = [x for x in r["changes"] if x["loai"] in ("sua", "them", "bo")][:max_changes]
+    for x in shown:
+        kind = {"sua": "SỬA", "them": "THÊM", "bo": "BỎ"}[x["loai"]]
+        title = x["label"] + (f" (trước là {x['label_trai']})" if x["doi_so"] and x["label_trai"] else "")
+        lines = [f"- [{kind} · mức {x['muc_do']}] {title}. {'; '.join(x['ly_do_muc_do'])}"]
+        for ln in x["lines"]:
+            if ln["kieu"] == "giu":
+                continue
+            who = f"{ln['khoan']}: " if ln["khoan"] else ""
+            if ln["kieu"] == "sua":
+                lines.append(f"    {who}CŨ: {ln['truoc']}\n    {' ' * len(who)}MỚI: {ln['sau']}")
+            elif ln["kieu"] == "them":
+                lines.append(f"    {who}MỚI THÊM: {ln['sau']}")
+            else:
+                lines.append(f"    {who}BỊ BỎ: {ln['truoc']}")
+        parts.append("\n".join(lines))
+    rest = len([x for x in r["changes"] if x["loai"] in ("sua", "them", "bo")]) - len(shown)
+    if rest > 0:
+        parts.append(f"(còn {rest} thay đổi nữa; xem đủ và xuất bảng so sánh ở portal, mục So sánh phiên bản)")
+    moved = [f"{x['label_trai']} → {x['label_phai']}" for x in r["changes"] if x["loai"] == "di_chuyen"]
+    if moved:
+        parts.append("Chỉ đổi số hoặc vị trí, nội dung không đổi: " + "; ".join(moved))
+    if r["review_reasons"]:
+        parts.append("Cần kiểm tra lại: " + "; ".join(r["review_reasons"]))
+    return "\n\n".join(parts)
+
+
+def _compare_sync(email: str, document: str, from_date: date | None, to_date: date | None) -> str:
+    from app.compare.service import CompareError, compare_documents, resolve_versions
+
+    with SessionLocal() as db:
+        p = load_principal(db, email)
+        if p is None:
+            return "Tài khoản của bạn chưa có trong danh bạ nhân sự CTA nên không so sánh được văn bản."
+        if not p.active:
+            return "Tài khoản nhân sự của bạn không còn hoạt động nên không so sánh được văn bản nội bộ."
+        try:
+            left, right = resolve_versions(db, p, document, from_date, to_date)
+            # Đường chat: văn bản Mật không đi qua (kết quả sẽ tới model chat, có thể là cloud); không gọi LLM ở đây
+            return render_compare(compare_documents(db, p, left, right, allow_classified_text=False))
+        except CompareError as e:
+            return e.message
+
+
+@mcp.tool()
+async def compare_versions(document: str, ctx: Context, from_date: str | None = None,
+                           to_date: str | None = None) -> str:
+    """So sánh hai phiên bản của MỘT văn bản nội bộ CTA (bản cũ và bản thay thế nó) và liệt kê chính xác những chỗ
+    khác nhau: Điều nào sửa, thêm, bỏ, con số nào đổi từ gì sang gì. Dùng khi người dùng hỏi "quy chế X năm 2026
+    khác năm 2024 chỗ nào", "bản mới thay đổi gì", "so sánh hai bản". Phần tìm chỗ khác nhau do chương trình làm, không
+    phải do đoán. KHÔNG dùng để hỏi quy định hiện hành (dùng ask_knowledge).
+
+    Khi trình bày lại: giữ nguyên con số và tên Điều trong kết quả, nêu rõ Điều/khoản, không thêm thay đổi nào ngoài
+    danh sách, không suy đoán lý do ban hành. Nếu kết quả báo có nhiều văn bản khớp thì hỏi lại người dùng.
+
+    Args:
+        document: mã, số hiệu hoặc tên văn bản (vd "CTA-QC-003", "01/2026/QĐ-CTA", "quy chế nghỉ phép").
+        from_date: ngày YYYY-MM-DD của bản cũ cần so (hệ thống lấy bản có hiệu lực ngày đó). Bỏ trống = bản liền trước.
+        to_date: ngày YYYY-MM-DD của bản mới cần so. Bỏ trống = bản đang có hiệu lực hôm nay.
+    """
+    try:
+        email = _authenticate(ctx)
+    except PermissionError as e:
+        log.warning("%s", e)
+        return f"Từ chối truy cập: {e}"
+    try:
+        frm = date.fromisoformat(from_date) if from_date else None
+        to = date.fromisoformat(to_date) if to_date else None
+    except ValueError:
+        return "from_date và to_date phải có dạng YYYY-MM-DD."
+    return await anyio.to_thread.run_sync(_compare_sync, email, " ".join(document.split())[:200], frm, to)
 
 
 @mcp.tool()
