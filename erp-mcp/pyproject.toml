@@ -1,0 +1,31 @@
+[project]
+name = "erp-mcp"
+version = "0.1.0"
+description = "Hệ thống doanh nghiệp giả lập của CTA (ERP: dự án, tài chính, đơn hàng, QA/QC, bộ máy). Chat chỉ đọc được qua MCP này."
+requires-python = ">=3.11"
+dependencies = [
+  "fastapi>=0.115",
+  "uvicorn[standard]>=0.30",
+  "sqlalchemy>=2.0",
+  "psycopg[binary]>=3.2",
+  "pydantic-settings>=2.3",
+  "pyjwt[crypto]>=2.8",
+  "httpx>=0.27",
+  "mcp>=2.3",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0", "ruff>=0.5"]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["erp_mcp*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120

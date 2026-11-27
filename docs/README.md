@@ -30,9 +30,15 @@ Ticket, email, kịch bản đóng vai, tư liệu mini-app. Đọc [03-mo-phong
 [05-nhat-ky-trien-khai-demo.md](05-nhat-ky-trien-khai-demo.md) – tiến độ đưa demo lên domain qua Cloudflare Tunnel, chạy model local (Qwen3-4B) cho chat và RAG, vấn đề còn tồn tại, cách chạy lại.
 
 ## 6. Kế hoạch tool tương lai
-[09-ke-hoach-tools-van-ban.md](09-ke-hoach-tools-van-ban.md) – 4 tool xử lý văn bản: soạn văn bản hành chính (NĐ 30), dịch giữ định dạng có glossary, trích xuất hoá đơn/hợp đồng ra Excel, so sánh phiên bản văn bản. Chưa làm.
+[09-ke-hoach-tools-van-ban.md](09-ke-hoach-tools-van-ban.md) – 4 tool xử lý văn bản: soạn văn bản hành chính (NĐ 30), dịch giữ định dạng có glossary, trích xuất hoá đơn/hợp đồng ra Excel, so sánh phiên bản văn bản. Riêng tool so sánh đã code (xem docs/12); ba tool còn lại chưa làm.
+
+[12-so-sanh-phien-ban.md](12-so-sanh-phien-ban.md) – tool So sánh phiên bản văn bản: code tìm thay đổi (ghép Điều, diff từng từ, bắt con số đổi, mức độ có lý do), LLM local chỉ giải thích khi bấm và bị kiểm số, kiểm quyền cả hai bản, xuất docx, tool MCP `compare_versions`. Đã code, có số đo trên bộ biến thể, chưa lên demo.
 
 [11-phan-loai-ticket-va-soan-nhap.md](11-phan-loai-ticket-va-soan-nhap.md) – tool Phân loại ticket/email và soạn nháp trả lời: LLM chỉ đề xuất loại, mức ưu tiên và phòng do bảng quy tắc quyết định, nháp được code kiểm số/nguồn/lời hứa, model local mặc định. Đã code, có số đo, chưa lên demo.
+
+[13-ke-hoach-tra-cuu-du-lieu-van-hanh.md](13-ke-hoach-tra-cuu-du-lieu-van-hanh.md) – bộ công cụ chat và tra cứu tổng hợp 6 mảng (bộ máy, vận hành dự án, tình trạng dự án, tài chính, đơn hàng, QA/QC): khoá chung và dữ liệu giả lập khớp văn bản, phạm vi quyền `project`/`project_lead` (ADR-009), lớp metric một định nghĩa (ADR-010), router 4 đường, thẻ Project 360, chặn suy ngược lương từ số gộp. ADR-009 có bản nháp; bản dựng đầu ở docs/14.
+
+[14-erp-gia-lap-va-mcp.md](14-erp-gia-lap-va-mcp.md) – ERP giả lập của CTA (dự án `erp-mcp/`): DB riêng có 4 dự án với tình huống cài sẵn và ca bẫy, chat chỉ đọc được qua MCP viết bằng FastAPI (5 tool, 12 chỉ số), quyền theo ADR-009, 59 test. Chạy được trên SQLite, chưa thử trên Postgres và trong LibreChat.
 
 [10-ke-hoach-text-to-sql.md](10-ke-hoach-text-to-sql.md) – tool Hỏi dữ liệu (Text-to-SQL) trên dữ liệu nhân sự và dự án: chặn quyền bằng Postgres RLS dùng lại ma trận ADR-003, kiểm SQL bằng sqlglot, báo phạm vi cho người dùng, bộ eval độ chính xác và phân quyền. Chưa làm.
 
