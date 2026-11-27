@@ -42,6 +42,8 @@ Ticket, email, kịch bản đóng vai, tư liệu mini-app. Đọc [03-mo-phong
 
 [10-ke-hoach-text-to-sql.md](10-ke-hoach-text-to-sql.md) – tool Hỏi dữ liệu (Text-to-SQL) trên dữ liệu nhân sự và dự án: chặn quyền bằng Postgres RLS dùng lại ma trận ADR-003, kiểm SQL bằng sqlglot, báo phạm vi cho người dùng, bộ eval độ chính xác và phân quyền. Chưa làm.
 
+[17-agent-builder-bao-cao-va-ra-soat.md](17-agent-builder-bao-cao-va-ra-soat.md) – demo 2 workflow bằng Agent Builder của LibreChat v0.8.9, ghép từ tool có sẵn: Báo cáo nhanh (agent điều phối chuyển sang agent dự án/erp-mcp và agent nhân sự/`query_data`, báo cáo tuần dạng artifact) và Rà soát thay đổi quy định (`compare_versions` + `ask_knowledge` để phân tích ảnh hưởng, chuyển sang agent soạn nháp thông báo). Có instructions mẫu, 16 câu demo theo persona kèm ca bẫy, tiêu chí đạt, lỗ hổng "guardrail không đi theo sang lớp chat". Chưa cấu hình.
+
 ## 7. Kế hoạch vận hành
 [15-ke-hoach-van-hanh.md](15-ke-hoach-van-hanh.md) – đưa bộ tool từ "demo chạy được" lên "vận hành được": hiện trạng đã kiểm trong code, tracing lưu vào Postgres theo chuẩn OpenTelemetry GenAI (ADR-011), eval hai tầng có ngưỡng rò rỉ quyền bằng 0, guardrail lúc chạy (injection, lọc link/ảnh, che PII), rate limit và hàng đợi GPU, dự phòng không đẩy dữ liệu Mật lên cloud, cảnh báo và SLO, vòng phản hồi thành golden set, compose có profile, backup mã hoá và diễn tập khôi phục, thời hạn lưu (ADR-012), runbook, đo hiệu quả. Chưa code.
 
