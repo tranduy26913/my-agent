@@ -53,3 +53,11 @@ next-env.d.ts
 # File mẫu nhị phân lớn (bản .txt đi kèm vẫn được theo dõi)
 /data/samples/mau-scan-3-trang.pdf
 /data/samples/stt/hop-du-an-2phut.wav
+
+# Văn bản hành chính thật tải từ cổng .gov.vn (docs/18 mục 7): chỉ dùng để đo, không commit
+/data/eval/nd30/
+/data/eval/nd30-scan/
+/data/eval/nd30-out/
+/data/eval/nd30-layout/
+/data/eval/nd30-e4/
+/data/eval/nd30-e4-layout/
