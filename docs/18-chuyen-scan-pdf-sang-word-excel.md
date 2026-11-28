@@ -737,8 +737,28 @@ CER, F1 theo từ, khổ giấy, phần đầu thành bảng và thành phần N
 
 ### 13.4 Còn thiếu và cần nhớ
 
-- **Khoảng cách còn lại giữa 13.2 (đọc kiểu chữ riêng, 98–100% ở `sach`/`vua`) và 13.3 (đậm 87–89%)** chưa tách nguyên nhân. Nghi: chữ OCR sai ở chữ HOA đậm không khớp đáp án; từ Tesseract không khớp từ OCR nên mất kiểu; `ROLE_STYLE` và `_scan_abstract` ghi đè kiểu theo khuôn NĐ30. Chưa thử.
 - Chưa đo trên ảnh chụp thật. Ngưỡng nghiêng (độ nét ≥ 1,01) khá mỏng; ảnh chụp có phối cảnh hoặc cong giấy có thể tạo nghiêng giả.
 - Chưa áp khuôn NĐ30 cho "Căn cứ..." (nghiêng) và chưa tách đoạn khi kiểu nghiêng đổi giữa hai dòng (chỉ tách khi đậm đổi).
 - Chưa đo lại bố cục bằng Word (`eval_render`) sau thay đổi; kiểu chữ có thể làm đổi cách tách đoạn.
 - Phụ thuộc: bộ nhớ đệm OCR ở `data/eval/nd30-ocr-cache/` (đã gitignore).
+
+### 13.5 Tách khoảng cách giữa 13.2 (đọc kiểu chữ riêng: 98–100%) và 13.3 (docx: 87–89% đậm)
+
+Đếm từ đáp án đậm theo từng giai đoạn trên 42 trang (cùng chữ OCR, gộp mọi văn bản; mỗi cột là phần trăm tổng số từ đậm của đáp án):
+
+| Mức | Đáp án không có trong chữ OCR | Đọc ra đậm ở bước đọc ảnh | Mất ở bộ dựng (khuôn NĐ30 ghi đè) | Có chữ nhưng không đọc ra đậm | Đậm trên docx |
+|---|---|---|---|---|---|
+| `sach` | 7,7% | 91,4% | **3,9%** → 0,8% sau sửa | 1,4% | 87,6% → **90,6%** |
+| `vua` | 7,4% | 91,3% | **4,0%** → 1,0% | 2,1% | 88,3% → **91,3%** |
+| `xau` | 13,4% | 73,6% | 2,9% → 0,6% | 13,4% | 73,9% → **76,2%** |
+
+Kết luận cho `sach`/`vua` (khoảng cách ~12 điểm):
+1. **~8 điểm là chữ OCR không khớp đáp án**, không phải lỗi kiểu chữ: chữ HOA đậm có dấu bị model đọc sai (`ỦY`, `SỞ`, `TƯỚNG`), dòng gạch `_____` vẽ bằng ký tự trong PDF gốc, và ô tiêu đề bảng (18-qd). Không sửa được bằng đọc kiểu chữ.
+2. **~4 điểm là bộ dựng ghi đè kiểu đọc từ ảnh bằng khuôn NĐ30**: `_style_agency` ép dòng cơ quan chủ quản không đậm (nhiều văn bản UBND in cả hai dòng đậm), và `ROLE_STYLE` ép `Số:` không đậm. **Đã sửa**: giữ đậm nếu ảnh cho thấy đậm; dòng cuối (cơ quan ban hành) vẫn ép đậm. Thí nghiệm đối chứng bằng `CONVERT_TEMPLATE_BOLD=1`.
+3. ~1–2 điểm là thật sự không đọc ra đậm.
+
+Kết quả sau sửa (`convert-path2-2026-11-28-vlm-on2.md`): đậm R/P `sach` **90% / 91%**, `vua` **92% / 90%**, `xau` **77% / 75%**; nghiêng R/P 96/92, 96/92, **87/90** (nghiêng `xau` tăng vì `so_ky_hieu` không còn bị ép không nghiêng). CER, F1, khổ giấy, đầu hai cột và NĐ30 tách riêng không đổi.
+
+**`xau` còn hai nguồn mất ngang nhau (~13% mỗi nguồn):** chữ OCR không khớp (13,4%) và kiểu không đọc ra (13,4%). Phần sau không phải do ngưỡng (13.2 cho 92% ở từ đã khớp) mà do **11,6% từ OCR không khớp được từ Tesseract** (sach 2,6%, vua 3,3%) nên không có số đo và chỉ nhận kiểu từ từ bên cạnh; thêm ước cỡ chữ của vùng sai (kẹp ở 16 pt) ở vài văn bản. Thử chuẩn hoá khối mực theo chiều cao hộp từ của dòng thay vì cỡ vùng: **kém hơn** (đậm `sach` F1 0,997 → 0,967), đã bỏ.
+
+**Việc tiếp theo cho `xau` (chưa làm):** đo mực cho từ OCR không khớp bằng cách nội suy vị trí giữa hai từ đã khớp, hoặc gom dòng theo hình chiếu thay vì chỉ tin hộp Tesseract.

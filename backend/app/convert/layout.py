@@ -372,10 +372,11 @@ def grid_table(t: GridTable, lines: list[Line], pitch: float, L: float) -> Table
 # ---------- toàn văn bản ----------
 
 # Kiểu chữ chuẩn NĐ30/2020 Phụ lục I cho các thành phần thể thức (đường 2: không đọc được đậm/nghiêng/cỡ từ ảnh)
+CONVERT_TEMPLATE_BOLD = __import__("os").environ.get("CONVERT_TEMPLATE_BOLD") == "1"  # thí nghiệm: ép đậm theo khuôn như trước
 ROLE_STYLE = {
     "quoc_hieu": dict(size=13.0, bold=True, italic=False),
     "tieu_ngu": dict(size=14.0, bold=True, italic=False),
-    "so_ky_hieu": dict(size=13.0, bold=False, italic=False),
+    "so_ky_hieu": dict(size=13.0),
     "dia_danh_ngay": dict(size=14.0, bold=False, italic=True),
     "ten_loai": dict(size=14.0, bold=True, italic=False),
     "trich_yeu": dict(size=13.0, bold=False, italic=False),
@@ -476,7 +477,9 @@ def _style_agency(cell) -> None:
         if t and t == t.upper() and any(ch.isalpha() for ch in t):
             names.append(it)
     for k, p in enumerate(names):
-        bold = k == len(names) - 1 or len(names) == 1
+        # dòng cuối (cơ quan ban hành) luôn đậm; dòng trên (cơ quan chủ quản) thường, nhưng giữ đậm nếu ảnh cho thấy đậm
+        # (nhiều văn bản UBND in cả hai dòng đậm)
+        bold = k == len(names) - 1 or len(names) == 1 or (not CONVERT_TEMPLATE_BOLD and all(r.style.bold for r in p.runs))
         p.runs = [Run(r.text, replace(r.style, size=13.0, bold=bold, italic=False)) for r in p.runs]
         p.role = "ten_co_quan"
 
