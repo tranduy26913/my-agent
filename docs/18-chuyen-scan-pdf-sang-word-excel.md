@@ -693,7 +693,7 @@ python -m app.ocr.eval_render --scan --dirs path2,path2-e4
 
 Hiện trạng so với ngưỡng (2026-11-28):
 - **Đường 1:** đạt B, C (khổ, font) và D; F1 0,998 sát ngưỡng.
-- **Đường 2:** chưa đạt A ở mức `xau` (0,904), phần đầu thành bảng 10–11/12. D (đậm): trước mục 13 là 48–58%; sau mục 13 đo được 98–100% theo từ ở `sach`/`vua` và 92% ở `xau` khi chấm riêng việc đọc kiểu chữ; trên docx hoàn chỉnh còn 72–83% vì chữ OCR sai dấu (xem mục 13.4).
+- **Đường 2:** chưa đạt A ở mức `xau` (0,904), phần đầu thành bảng 10–11/12. D (đậm): trước mục 13 là 48–58%; sau mục 13: 87–89% ở `sach`/`vua` và 74% ở `xau` trên docx hoàn chỉnh với model OCR thật (mục 13.3); 98–100% / 92% khi chấm riêng việc đọc kiểu chữ (mục 13.2).
 - "Căn lề đúng" chưa có cách đo trực tiếp; đang dùng "dòng giữ nguyên khi Word dựng lại" làm số đo thay thế.
 
 ## 13. Đọc đậm và nghiêng từ ảnh (2026-11-28)
@@ -721,19 +721,23 @@ Không cần OCR bằng model: ghép từ Tesseract với từ của PDF gốc, 
 
 Bốn lần chỉnh làm số này tốt lên, mỗi lần đo lại: sửa dấu của góc cắt (nghiêng ra 0), luật "từ đậm đứng riêng" (precision `xau` 74% → 84%), cộng đường cong theo dòng (nghiêng `xau` 56% → 88%), bỏ đoạn mực dài (đậm `xau` F1 0,83 → 0,91). Ngưỡng chỉnh trên chính bộ này nên có nguy cơ khớp quá với 14 văn bản và phông Times New Roman.
 
-### 13.3 Trên docx hoàn chỉnh (E4, OCR thay bằng Tesseract để so tắt/bật; `convert-path2-2026-11-28-tess-{off,on}.md`)
+### 13.3 Trên docx hoàn chỉnh, với model OCR thật (E4, 42 trang; `convert-path2-2026-11-28-vlm-{off,on}.md`)
+
+Chữ OCR do PaddleOCR-VL đọc, lưu ở bộ nhớ đệm `data/eval/nd30-ocr-cache/vlm/` (chạy lại thí nghiệm kiểu chữ không phải gọi model nữa).
 
 | Mức | Đậm R/P tắt | Đậm R/P bật | Nghiêng R/P tắt | Nghiêng R/P bật |
 |---|---|---|---|---|
-| `sach` | 54% / 79% | **80% / 84%** | 28% / 48% | **79% / 78%** |
-| `vua` | 55% / 80% | **83% / 83%** | 31% / 53% | **81% / 79%** |
-| `xau` | 45% / 77% | **72% / 72%** | 28% / 47% | **70% / 74%** |
+| `sach` | 58% / 87% | **87% / 92%** | 39% / 64% | **96% / 92%** |
+| `vua` | 59% / 84% | **89% / 90%** | 39% / 64% | **96% / 92%** |
+| `xau` | 47% / 81% | **74% / 74%** | 39% / 64% | **81% / 86%** |
 
-CER và F1 theo từ giống hệt giữa hai lượt, khổ giấy và thành phần NĐ30 tách riêng cũng không đổi. Số đoạn và căn lề chưa so.
+CER, F1 theo từ, khổ giấy, phần đầu thành bảng và thành phần NĐ30 tách riêng giống hệt giữa hai lượt (F1 0,971 / 0,971 / 0,905). Số đoạn và căn lề chưa so. Trên Tesseract (lượt thử trước đó, `tess-{off,on}`) kết quả cùng hướng nhưng thấp hơn: đậm 80% ở `sach`, nghiêng 79%.
+
+Đối chiếu ngưỡng D ở mục 12.4: đậm recall ≥ 70% ở `sach` đã đạt (87%); `vua`/`xau` không có ngưỡng nhưng 89%/74%.
 
 ### 13.4 Còn thiếu và cần nhớ
 
-- **Chưa chạy với model OCR thật** (Docker Desktop tắt trong phiên này). Số ở 13.3 dùng Tesseract nên thấp hơn thật: phần lớn từ "bị sót đậm" là chữ HOA mất dấu (`VỀ` đọc thành `VE`) nên không khớp đáp án dù đã đánh dấu đậm. Cần chạy lại 42 trang với `CONVERT_OCR_CACHE` đặt sẵn (lần sau không gọi model nữa).
+- **Khoảng cách còn lại giữa 13.2 (đọc kiểu chữ riêng, 98–100% ở `sach`/`vua`) và 13.3 (đậm 87–89%)** chưa tách nguyên nhân. Nghi: chữ OCR sai ở chữ HOA đậm không khớp đáp án; từ Tesseract không khớp từ OCR nên mất kiểu; `ROLE_STYLE` và `_scan_abstract` ghi đè kiểu theo khuôn NĐ30. Chưa thử.
 - Chưa đo trên ảnh chụp thật. Ngưỡng nghiêng (độ nét ≥ 1,01) khá mỏng; ảnh chụp có phối cảnh hoặc cong giấy có thể tạo nghiêng giả.
 - Chưa áp khuôn NĐ30 cho "Căn cứ..." (nghiêng) và chưa tách đoạn khi kiểu nghiêng đổi giữa hai dòng (chỉ tách khi đậm đổi).
 - Chưa đo lại bố cục bằng Word (`eval_render`) sau thay đổi; kiểu chữ có thể làm đổi cách tách đoạn.
