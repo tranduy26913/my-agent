@@ -1,6 +1,8 @@
 # Repo con có .git riêng (upstream / dự án độc lập) — không nhúng vào repo này
 /librechat-src/
 /portfolio/
+# CliRelay (gateway.tranduyai.id.vn): bản clone nguyên vẹn của upstream; phần tùy biến nằm ở infra/clirelay/
+/clirelay/
 
 # Bí mật & cấu hình cục bộ
 .env
@@ -61,3 +63,4 @@ next-env.d.ts
 /data/eval/nd30-layout/
 /data/eval/nd30-e4/
 /data/eval/nd30-e4-layout/
+/data/eval/nd30-ocr-cache/

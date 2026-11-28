@@ -10,7 +10,8 @@ Mỗi nguồn làm đúng việc nó giỏi:
 - PaddleOCR-VL: CHỮ của từng vùng (cắt vùng rồi đọc), không có toạ độ.
 Ghép: chữ của vùng chia vào các dòng của vùng theo tỉ lệ số ký tự (bằng số dòng thì ghép 1-1).
 
-Giới hạn bản thí nghiệm: không có đậm/nghiêng từ ảnh (lấy theo loại vùng và theo khuôn NĐ30 ở bộ dựng); bảng đọc như
+Đậm/nghiêng: đọc từ ảnh bằng `ink_style` (docs/18 mục 13), từ Tesseract nào thì OCR từ đó đi theo.
+Giới hạn bản thí nghiệm: bảng đọc như
 đoạn chữ (chưa dùng "Table Recognition:"); đường kẻ vẽ bằng nét chưa dò.
 """
 
@@ -21,6 +22,7 @@ import json
 import re
 import sys
 import unicodedata
+from dataclasses import dataclass
 from pathlib import Path
 
 import httpx
@@ -28,6 +30,7 @@ import numpy as np
 from PIL import Image as PILImage
 
 from app.config import settings
+from app.convert.ink_style import Calibration, Ink, line_flags, measure
 from app.convert.model import Char, Line, PageIn, Picture, Style
 
 SCAN_DIR = Path("../data/eval/nd30-scan")
@@ -37,6 +40,8 @@ PICTURE_LABELS = {"image", "seal", "chart"}
 BOLD_LABELS = {"doc_title", "paragraph_title"}
 # Nguồn hộp dòng: "bands" (hình chiếu điểm mực) hoặc "tesseract" (hộp dòng của Tesseract). Thí nghiệm ở docs/18 mục 11.6.
 SCAN_LINES = __import__("os").environ.get("CONVERT_SCAN_LINES", "tesseract")
+# Đọc đậm/nghiêng từ ảnh (docs/18 mục 13): "0" để tắt, quay về kiểu theo loại vùng và khuôn NĐ30.
+INK_STYLE = __import__("os").environ.get("CONVERT_INK_STYLE", "1") != "0"
 
 
 # ---------- khử nghiêng ----------
@@ -85,8 +90,9 @@ def word_boxes(img: PILImage.Image) -> list[tuple[tuple[int, int, int, int], str
     return out
 
 
-def _lines_of(words: list) -> list[tuple[tuple[int, int, int, int], str]]:
-    """Từ (đã thuộc một vùng) -> dòng: theo khoá dòng của Tesseract, rồi gộp các mẩu cùng hàng (trùng dọc > 50%)."""
+def _lines_of(words: list) -> list[tuple[tuple[int, int, int, int], str, list]]:
+    """Từ (đã thuộc một vùng) -> dòng (hộp, chữ, các từ Tesseract): theo khoá dòng của Tesseract, rồi gộp các mẩu cùng
+    hàng (trùng dọc > 50%)."""
     groups: dict[tuple, list] = {}
     for w in words:
         groups.setdefault(w[2], []).append(w)
@@ -94,19 +100,19 @@ def _lines_of(words: list) -> list[tuple[tuple[int, int, int, int], str]]:
     for ws in groups.values():
         ws.sort(key=lambda w: w[0][0])
         b = (min(w[0][0] for w in ws), min(w[0][1] for w in ws), max(w[0][2] for w in ws), max(w[0][3] for w in ws))
-        lines.append([b, " ".join(w[1] for w in ws)])
+        lines.append([b, " ".join(w[1] for w in ws), ws])
     lines.sort(key=lambda l: (l[0][1], l[0][0]))
     merged: list = []
-    for b, t in lines:
+    for b, t, ws in lines:
         if merged:
             pb = merged[-1][0]
             ov = min(pb[3], b[3]) - max(pb[1], b[1])
             if ov > 0.5 * min(pb[3] - pb[1], b[3] - b[1]):
                 merged[-1] = [(min(pb[0], b[0]), min(pb[1], b[1]), max(pb[2], b[2]), max(pb[3], b[3])),
-                              merged[-1][1] + " " + t]
+                              merged[-1][1] + " " + t, sorted(merged[-1][2] + ws, key=lambda w: w[0][0])]
                 continue
-        merged.append([b, t])
-    return [(tuple(b), t) for b, t in merged]
+        merged.append([b, t, ws])
+    return [(tuple(b), t, ws) for b, t, ws in merged]
 
 
 def text_bands(gray: np.ndarray, box: tuple) -> list[tuple[int, int, int, int]]:
@@ -354,23 +360,52 @@ def _region_size(boxes: list, dpi: float, from_bands: bool = True) -> float:
     return min(max(round(size * 2) / 2, 8.0), 16.0)
 
 
-def _mkline(bbox_px, text: str, dpi: float, bold: bool, page: int, size: float, group: int) -> Line:
+def _mkline(bbox_px, text: str, dpi: float, bold: bool, page: int, size: float, group: int,
+            flags: list[tuple[bool, bool]] | None = None) -> Line:
+    """`flags`: (đậm, nghiêng) của TỪNG TỪ trong `text` (theo thứ tự `text.split()`), từ ảnh. Không có thì cả dòng
+    theo `bold`. Dấu cách mang kiểu của từ đứng trước."""
     s = 72 / dpi
     x0, y0, x1, y1 = (v * s for v in bbox_px)
-    st = Style(size=size, bold=bold)
     n = max(1, len(text))
     w = (x1 - x0) / n
-    chars = [Char(c, x0 + i * w, x0 + (i + 1) * w, st) for i, c in enumerate(text)]
+    per_char: list[Style] = []
+    wi, prev = -1, Style(size=size, bold=bold)
+    in_word = False
+    for c in text:
+        if c.strip():
+            if not in_word:
+                wi += 1
+                in_word = True
+            if flags and wi < len(flags):
+                prev = Style(size=size, bold=flags[wi][0], italic=flags[wi][1])
+            else:
+                prev = Style(size=size, bold=bold)
+        else:
+            in_word = False
+        per_char.append(prev)
+    chars = [Char(c, x0 + i * w, x0 + (i + 1) * w, per_char[i]) for i, c in enumerate(text)]
     return Line((x0, y0, x1, y1), chars, page, group=group)
 
 
-def read_page(img: PILImage.Image, regions: list[dict], dpi: float, page: int = 0,
-              ocr=vlm_text) -> PageIn:
-    W, H = img.width * 72 / dpi, img.height * 72 / dpi
-    pg = PageIn(W, H, number=page)
+@dataclass
+class RegionPlan:
+    """Việc cần làm cho một vùng chữ: các dòng (hộp px, chữ Tesseract, từ Tesseract) và cỡ chữ."""
+
+    k: int
+    region: dict
+    boxes: list
+    from_bands: bool
+    size: float = 0.0
+
+
+def plan_page(img: PILImage.Image, regions: list[dict], dpi: float, words: list | None = None,
+              ) -> tuple[list[dict], list[RegionPlan]]:
+    """Phần không cần OCR của `read_page`: lọc vùng, gán từ Tesseract cho vùng, dựng dòng và cỡ chữ.
+    `words` (kết quả `word_boxes`) cho phép dùng lại Tesseract đã chạy."""
     gray = np.asarray(img.convert("L"))
     regs = clean_regions(sorted(regions, key=lambda r: r["order"]))
-    words = word_boxes(img)
+    if words is None:
+        words = word_boxes(img)
     owner: dict[int, int] = {}
     for i, (b, _, _) in enumerate(words):
         c = ((b[0] + b[2]) / 2, (b[1] + b[3]) / 2)
@@ -378,20 +413,9 @@ def read_page(img: PILImage.Image, regions: list[dict], dpi: float, page: int = 
                   and r["box"][0] <= c[0] <= r["box"][2] and r["box"][1] <= c[1] <= r["box"][3]]
         if inside:
             owner[i] = min(inside, key=lambda k: _area(regs[k]["box"]))
+    plans = []
     for k, r in enumerate(regs):
-        x0, y0, x1, y1 = (int(v) for v in r["box"])
         if r["label"] in PICTURE_LABELS:
-            crop = img.crop((x0, y0, x1, y1)).convert("RGBA")
-            buf = io.BytesIO()
-            crop.save(buf, "PNG")
-            pg.pictures.append(Picture(tuple(v * 72 / dpi for v in (x0, y0, x1, y1)), buf.getvalue(), page))
-            continue
-        pad = 6
-        text = ocr(img.crop((max(0, x0 - pad), max(0, y0 - pad), min(img.width, x1 + pad), min(img.height, y1 + pad))))
-        text, dropped = clean_ocr_text(text)
-        if dropped:
-            pg.notes.append(f"Trang {page + 1}: bỏ {dropped} dòng OCR có chữ Hán/Nhật/Hàn (model đọc bịa), vùng {r['label']}.")
-        if not text.strip():
             continue
         mine = [words[i] for i, o in owner.items() if o == k]
         bands = text_bands(gray, r["box"]) if SCAN_LINES == "bands" else []
@@ -402,26 +426,96 @@ def read_page(img: PILImage.Image, regions: list[dict], dpi: float, page: int = 
                 cy = (w[0][1] + w[0][3]) / 2
                 j = min(range(len(bands)), key=lambda j: 0 if bands[j][1] <= cy <= bands[j][3]
                         else min(abs(cy - bands[j][1]), abs(cy - bands[j][3])))
-                per[j].append(w[1])
-            boxes = [(b, " ".join(ws)) for b, ws in zip(bands, per)]
+                per[j].append(w)
+            boxes = [(b, " ".join(w[1] for w in ws), ws) for b, ws in zip(bands, per)]
             from_bands = True
         else:
-            boxes = _lines_of(mine)
-            from_bands = False
-        bold = r["label"] in BOLD_LABELS
-        if not boxes:
+            boxes, from_bands = _lines_of(mine), False
+        size = _region_size(boxes, dpi, from_bands=from_bands) if boxes else 0.0
+        plans.append(RegionPlan(k, r, boxes, from_bands, size))
+    return regs, plans
+
+
+def _word_inks(gray: np.ndarray, plans: list[RegionPlan], dpi: float):
+    """Số đo mực của mọi từ Tesseract trong các vùng, và mốc của trang."""
+    inks: dict[int, Ink | None] = {}
+    items = []
+    for pl in plans:
+        size_px = pl.size * dpi / 72
+        for _, _, ws in pl.boxes:
+            for w in ws:
+                ink = inks[id(w)] = measure(gray, w[0])
+                if ink is not None:
+                    items.append((ink, size_px, sum(c.isalnum() for c in w[1])))
+    return inks, Calibration.fit(items)
+
+
+def _styles_for_line(text: str, ws: list, inks: dict, size_px: float, cal) -> list[tuple[bool, bool]]:
+    """(đậm, nghiêng) cho từng từ OCR của dòng: từ OCR đi theo từ Tesseract nó khớp (căn không dấu), từ không khớp
+    nhận kiểu của từ liền trước."""
+    vw = text.split()
+    tw = [w[1] for w in ws]
+    if not vw or not tw:
+        return [(False, False)] * len(vw)
+    match = align_words(vw, tw)
+    paired = [(t, inks.get(id(ws[m])) if m is not None else None) for t, m in zip(vw, match)]
+    return line_flags(paired, size_px, cal)
+
+
+def read_page(img: PILImage.Image, regions: list[dict], dpi: float, page: int = 0,
+              ocr=vlm_text, styles: bool | None = None, words: list | None = None) -> PageIn:
+    """`styles`: đọc đậm/nghiêng từ ảnh (mặc định theo `CONVERT_INK_STYLE`, bật)."""
+    use_ink = INK_STYLE if styles is None else styles
+    W, H = img.width * 72 / dpi, img.height * 72 / dpi
+    pg = PageIn(W, H, number=page)
+    gray = np.asarray(img.convert("L"))
+    regs, plans = plan_page(img, regions, dpi, words)
+    for r in regs:
+        if r["label"] in PICTURE_LABELS:
+            x0, y0, x1, y1 = (int(v) for v in r["box"])
+            crop = img.crop((x0, y0, x1, y1)).convert("RGBA")
+            buf = io.BytesIO()
+            crop.save(buf, "PNG")
+            pg.pictures.append(Picture(tuple(v * 72 / dpi for v in (x0, y0, x1, y1)), buf.getvalue(), page))
+
+    # 1. OCR từng vùng (chậm nhất: gọi model)
+    done: list[tuple[RegionPlan, str]] = []
+    for pl in plans:
+        r = pl.region
+        x0, y0, x1, y1 = (int(v) for v in r["box"])
+        pad = 6
+        text = ocr(img.crop((max(0, x0 - pad), max(0, y0 - pad), min(img.width, x1 + pad), min(img.height, y1 + pad))))
+        text, dropped = clean_ocr_text(text)
+        if dropped:
+            pg.notes.append(f"Trang {page + 1}: bỏ {dropped} dòng OCR có chữ Hán/Nhật/Hàn (model đọc bịa), vùng {r['label']}.")
+        if not text.strip():
+            continue
+        if not pl.boxes:
             # Tesseract không thấy chữ nào trong vùng: chỉ tự chia dòng nếu vùng không chồng vùng chữ khác (tránh lặp chữ)
-            if any(j != k and _inter(r["box"], o["box"]) > 0.3 * _area(r["box"]) for j, o in enumerate(regs)
+            if any(j != pl.k and _inter(r["box"], o["box"]) > 0.3 * _area(r["box"]) for j, o in enumerate(regs)
                    if o["label"] not in PICTURE_LABELS):
                 continue
             vl = [l for l in text.splitlines() if l.strip()]
             hh = (y1 - y0) / max(1, len(vl))
-            boxes = [((x0, y0 + j * hh, x1, y0 + (j + 1) * hh), l) for j, l in enumerate(vl)]
-            from_bands = False
-        size = _region_size(boxes, dpi, from_bands=from_bands and bool(bands))
-        for (b, _), t in zip(boxes, _split_by_lines(text, boxes)):
-            if t.strip():
-                pg.lines.append(_mkline(b, t, dpi, bold, page, size, k))
+            pl.boxes = [((x0, y0 + j * hh, x1, y0 + (j + 1) * hh), l, []) for j, l in enumerate(vl)]
+            pl.from_bands = False
+            pl.size = _region_size(pl.boxes, dpi, from_bands=False)
+        done.append((pl, text))
+
+    # 2. mực: mốc của trang rồi (đậm, nghiêng) từng từ
+    inks, cal = _word_inks(gray, [pl for pl, _ in done], dpi) if use_ink else ({}, None)
+
+    # 3. dòng
+    for pl, text in done:
+        bold = pl.region["label"] in BOLD_LABELS
+        size_px = pl.size * dpi / 72
+        for (b, _, ws), t in zip(pl.boxes, _split_by_lines(text, pl.boxes)):
+            if not t.strip():
+                continue
+            flags = _styles_for_line(t, ws, inks, size_px, cal) if cal is not None and ws else None
+            if flags and bold:
+                flags = [(True, i) for _, i in flags]  # vùng tiêu đề (doc_title, paragraph_title): luôn đậm
+            pg.lines.append(_mkline(b, t, dpi, bold, page, pl.size, pl.k, flags))
     return pg
 
 

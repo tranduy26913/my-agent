@@ -609,5 +609,5 @@ def build(pages: list[PageIn], scan: bool = False) -> DocLayout:
             _scan_body_size(sec.items)
             _scan_abstract(sec.items)
         notes.append("Bản scan: lề làm tròn về khoảng NĐ30; cỡ chữ làm tròn về 12/13/14; kiểu chữ của các thành phần "
-                     "thể thức theo NĐ30; quốc hiệu và tiêu ngữ thay bằng chữ chuẩn. Đậm/nghiêng ở phần thân chưa đọc được.")
+                     "thể thức theo NĐ30; quốc hiệu và tiêu ngữ thay bằng chữ chuẩn. Đậm/nghiêng ở phần thân đọc từ ảnh (độ dày nét, độ nghiêng nét), có thể sai ở ảnh mờ.")
     return DocLayout(sections, notes)

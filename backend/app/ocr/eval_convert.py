@@ -15,7 +15,7 @@ chưa có hàm dựng docx mới (ADR-007 chỉ ghi ngược vào docx có sẵn
 | A chữ | CER (theo thứ tự), CER bỏ dấu, F1 theo từ không xét thứ tự. CER cao mà F1 cao: sai THỨ TỰ, không phải sai chữ |
 | B cấu trúc | số đoạn so với số dòng và số khối của đáp án |
 | C trang | khổ giấy đúng (so pt), có căn lề hay không (tỉ lệ đoạn có đặt alignment) |
-| D kiểu chữ | đậm: recall và precision theo từ; font: tỉ lệ ký tự đúng họ font |
+| D kiểu chữ | đậm và nghiêng: recall và precision theo từ; font: tỉ lệ ký tự đúng họ font |
 | NĐ30 | mỗi thành phần thể thức có trong đáp án trang: có nằm trong một đoạn RIÊNG không (không dính thành phần khác) |
 
 Báo cáo: ../data/eval/reports/convert-<path>-<ngày>.md; docx ghi ra: ../data/eval/nd30-out/<path>/.
@@ -106,6 +106,7 @@ class Truth:
     lines: int
     blocks: int
     bold_words: Counter
+    italic_words: Counter
     font_chars: Counter  # họ font -> số ký tự
     page_pt: tuple[float, float]
     nd30: dict[str, str]  # thành phần -> dòng đáp án chứa nó
@@ -119,7 +120,7 @@ def _family(font: str) -> str:
 
 def load_truth(gt_dir: Path, pages: list[int]) -> Truth:
     texts, n_lines, n_blocks = [], 0, 0
-    bold, fonts = Counter(), Counter()
+    bold, italic, fonts = Counter(), Counter(), Counter()
     nd30: dict[str, str] = {}
     size = (0.0, 0.0)
     for p in pages:
@@ -139,7 +140,9 @@ def load_truth(gt_dir: Path, pages: list[int]) -> Truth:
                     fonts[_family(s["font"])] += len(s["text"].strip())
                     if s["bold"]:
                         bold.update(normalize(s["text"]).split())
-    return Truth("\n\n".join(texts), n_lines, n_blocks, bold, fonts, size, nd30)
+                    if s["italic"]:
+                        italic.update(normalize(s["text"]).split())
+    return Truth("\n\n".join(texts), n_lines, n_blocks, bold, italic, fonts, size, nd30)
 
 
 # ---------- bộ chuyển đổi hiện trạng ----------
@@ -168,6 +171,7 @@ class Out:
     paragraphs: list[str]  # đoạn và ô bảng theo THỨ TỰ trong tệp
     aligned: int
     bold_words: Counter
+    italic_words: Counter
     font_chars: Counter
     page_pt: tuple[float, float]
     margins_mm: tuple[float, float, float, float]  # trên, dưới, trái, phải
@@ -187,7 +191,7 @@ def read_docx_out(data: bytes) -> Out:
     default_font = d.styles["Normal"].font.name or ""
     paras: list[str] = []
     st = {"aligned": 0, "tables": 0, "header_table": False}
-    bold, fonts = Counter(), Counter()
+    bold, italic, fonts = Counter(), Counter(), Counter()
 
     def para(p: Paragraph) -> None:
         if not p.text.strip():
@@ -199,6 +203,8 @@ def read_docx_out(data: bytes) -> Out:
             fonts[_family(font)] += len(r.text.strip())
             if r.bold or (r.bold is None and p.style.font.bold):
                 bold.update(normalize(r.text).split())
+            if r.italic or (r.italic is None and p.style.font.italic):
+                italic.update(normalize(r.text).split())
 
     def container(el, parent) -> None:
         for child in el.iterchildren():
@@ -230,7 +236,7 @@ def read_docx_out(data: bytes) -> Out:
         return round(x.mm, 1) if x is not None else -1.0
 
     n_tb = len(d.element.body.xpath(".//w:txbxContent"))
-    return Out("\n\n".join(paras), paras, st["aligned"], bold, fonts, (sec.page_width.pt, sec.page_height.pt),
+    return Out("\n\n".join(paras), paras, st["aligned"], bold, italic, fonts, (sec.page_width.pt, sec.page_height.pt),
                (mm(sec.top_margin), mm(sec.bottom_margin), mm(sec.left_margin), mm(sec.right_margin)),
                st["header_table"], st["tables"], n_tb)
 
@@ -249,6 +255,7 @@ class Row:
 
 def score(t: Truth, o: Out) -> dict:
     hit_bold = sum((t.bold_words & o.bold_words).values())
+    hit_ital = sum((t.italic_words & o.italic_words).values())
     top_font = t.font_chars.most_common(1)[0][0] if t.font_chars else ""
     nd = {}
     for name, line in t.nd30.items():
@@ -270,6 +277,8 @@ def score(t: Truth, o: Out) -> dict:
         "dau_2_cot": o.header_table if "quoc_hieu" in t.nd30 else None,
         "dam_recall": hit_bold / max(1, sum(t.bold_words.values())),
         "dam_precision": hit_bold / max(1, sum(o.bold_words.values())),
+        "nghieng_recall": hit_ital / max(1, sum(t.italic_words.values())),
+        "nghieng_precision": hit_ital / max(1, sum(o.italic_words.values())),
         "font_dung": o.font_chars.get(top_font, 0) / max(1, sum(o.font_chars.values())),
         "font_gt": top_font,
         "nd30": nd,
@@ -328,11 +337,49 @@ def run_path1(names: list[str], out_dir: Path, converter: str = "docio") -> list
     return rows
 
 
+def _ocr_fn(name: str, lv: str, page: int):
+    """Hàm đọc chữ của vùng cho E4. `CONVERT_OCR=tesseract` dùng Tesseract thay model (chạy được khi không có server OCR,
+    chữ kém hơn nên chỉ để SO SÁNH tương đối). `CONVERT_OCR_CACHE=<thư mục>` lưu chữ theo (văn bản, mức, trang, vùng) để
+    thí nghiệm kiểu chữ chạy lại không phải gọi model."""
+    import hashlib
+    import os
+
+    from app.convert import from_scan
+
+    tess = os.environ.get("CONVERT_OCR") == "tesseract"
+
+    def base(img):
+        if not tess:
+            return from_scan.vlm_text(img)
+        from app.config import settings
+        from app.ocr.engines.tesseract import _pytesseract
+
+        return unicodedata.normalize("NFC", _pytesseract().image_to_string(img, lang=settings.ocr_lang))
+
+    cache = os.environ.get("CONVERT_OCR_CACHE")
+    if not cache:
+        return base
+    root = Path(cache) / ("tess" if tess else "vlm") / name / lv
+    root.mkdir(parents=True, exist_ok=True)
+
+    def fn(img):
+        key = hashlib.sha1(img.convert("L").tobytes()).hexdigest()[:16]
+        f = root / f"p{page:03d}-{key}.txt"
+        if f.exists():
+            return f.read_text("utf-8")
+        text = base(img)
+        f.write_text(text, "utf-8")
+        return text
+
+    return fn
+
+
 def run_e4(names: list[str], levels: list[str], max_pages: int, out_dir: Path) -> list[Row]:
     """E4: ảnh đã khử nghiêng (from_scan deskew) + vùng PP-DocLayoutV3 (probe_layout) -> dạng trung gian -> bộ dựng E2."""
     from PIL import Image as PILImage
 
     from app.convert import docx_writer, from_scan, layout
+    from app.ocr import eval_style
 
     rows = []
     for name in names:
@@ -346,8 +393,10 @@ def run_e4(names: list[str], levels: list[str], max_pages: int, out_dir: Path) -
                     break
                 meta = json.loads((from_scan.E4_DIR / name / lv / f"p{p:03d}.json").read_text())
                 t0 = time.perf_counter()
-                pages.append(from_scan.read_page(PILImage.open(img_p), json.loads(lay_p.read_text("utf-8"))["regions"],
-                                                 meta["dpi"], p - 1))
+                img = PILImage.open(img_p)
+                pages.append(from_scan.read_page(img, json.loads(lay_p.read_text("utf-8"))["regions"], meta["dpi"], p - 1,
+                                                 ocr=_ocr_fn(name, lv, p),
+                                                 words=eval_style.tesseract_words(img, img_p.with_suffix(".tess.json"))))
                 secs += time.perf_counter() - t0
                 n += 1
             if not pages:
@@ -402,8 +451,8 @@ def _pct(x: float) -> str:
 
 def render(rows: list[Row], title: str) -> str:
     out = [f"# {title}", "", f"Ngày đo: {date.today()}. Tạo bởi `python -m app.ocr.eval_convert`.", ""]
-    out += ["| Văn bản | Mức | Trang | Giây | Engine | CER | CER bỏ dấu | F1 từ | Đoạn / dòng gt / khối gt | Khổ giấy | Lề mm (T/D/Tr/P) | Căn lề | Bảng / khung chữ | Đầu 2 cột | Đậm R/P | Font đúng |",
-            "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
+    out += ["| Văn bản | Mức | Trang | Giây | Engine | CER | CER bỏ dấu | F1 từ | Đoạn / dòng gt / khối gt | Khổ giấy | Lề mm (T/D/Tr/P) | Căn lề | Bảng / khung chữ | Đầu 2 cột | Đậm R/P | Nghiêng R/P | Font đúng |",
+            "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for r in rows:
         m = r.m
         out.append(
@@ -412,18 +461,20 @@ def render(rows: list[Row], title: str) -> str:
             f"{'đúng' if m['kho_giay_dung'] else 'sai %.0fx%.0f' % m['kho_giay']} | {'/'.join('%.0f' % x for x in m['le_mm'])} | "
             f"{_pct(m['can_le'])} | {m['bang']} / {m['khung_chu']} | "
             f"{'–' if m['dau_2_cot'] is None else ('✅' if m['dau_2_cot'] else '❌')} | "
-            f"{_pct(m['dam_recall'])}/{_pct(m['dam_precision'])} | {_pct(m['font_dung'])} ({m['font_gt']}) |")
+            f"{_pct(m['dam_recall'])}/{_pct(m['dam_precision'])} | {_pct(m['nghieng_recall'])}/{_pct(m['nghieng_precision'])} | "
+            f"{_pct(m['font_dung'])} ({m['font_gt']}) |")
 
     out += ["", "## Tổng theo mức", "",
-            "| Mức | Số văn bản | CER trung bình | CER bỏ dấu | F1 từ | Đậm recall | Font đúng | Khổ đúng | Đầu 2 cột thành bảng | Thành phần NĐ30 tách riêng |",
-            "|---|---|---|---|---|---|---|---|---|---|"]
+            "| Mức | Số văn bản | CER trung bình | CER bỏ dấu | F1 từ | Đậm recall | Đậm precision | Nghiêng recall | Nghiêng precision | Font đúng | Khổ đúng | Đầu 2 cột thành bảng | Thành phần NĐ30 tách riêng |",
+            "|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for lv in dict.fromkeys(r.level for r in rows):
         rs = [r for r in rows if r.level == lv]
         avg = lambda k: sum(r.m[k] for r in rs) / len(rs)  # noqa: E731
         nd = [v for r in rs for v in r.m["nd30"].values()]
         hd = [r.m["dau_2_cot"] for r in rs if r.m["dau_2_cot"] is not None]
         out.append(f"| {lv} | {len(rs)} | {avg('cer'):.3f} | {avg('cer_khong_dau'):.3f} | {avg('word_f1'):.3f} | "
-                   f"{_pct(avg('dam_recall'))} | {_pct(avg('font_dung'))} | {sum(r.m['kho_giay_dung'] for r in rs)}/{len(rs)} | "
+                   f"{_pct(avg('dam_recall'))} | {_pct(avg('dam_precision'))} | {_pct(avg('nghieng_recall'))} | "
+                   f"{_pct(avg('nghieng_precision'))} | {_pct(avg('font_dung'))} | {sum(r.m['kho_giay_dung'] for r in rs)}/{len(rs)} | "
                    f"{sum(hd)}/{len(hd)} | {sum(nd)}/{len(nd)} |")
 
     out += ["", "## Thành phần NĐ30: có nằm trong đoạn riêng không", "",

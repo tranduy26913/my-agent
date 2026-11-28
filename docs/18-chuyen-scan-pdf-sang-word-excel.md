@@ -656,7 +656,7 @@ python -m app.ocr.eval_render --scan --dirs path2,path2-e4
    - `Sб:`;
    - dòng chữ Hán bị bỏ;
    - căn từ.
-2. **Đọc đậm và nghiêng từ ảnh** cho thân văn bản (lỗi lớn nhất còn lại của đường 2):
+2. **Đọc đậm và nghiêng từ ảnh** cho thân văn bản (lỗi lớn nhất còn lại của đường 2). **ĐÃ LÀM ở mục 13** (còn mục áp khuôn "Căn cứ..." chưa làm):
    - ước lượng độ dày nét cho đậm, độ nghiêng nét cho nghiêng;
    - áp khuôn NĐ30 cho phần "Căn cứ..." (nghiêng).
 3. **Bảng (bước 5):**
@@ -693,5 +693,48 @@ python -m app.ocr.eval_render --scan --dirs path2,path2-e4
 
 Hiện trạng so với ngưỡng (2026-11-28):
 - **Đường 1:** đạt B, C (khổ, font) và D; F1 0,998 sát ngưỡng.
-- **Đường 2:** chưa đạt A ở mức `xau` (0,904), chưa đạt D (đậm 48–58%), phần đầu thành bảng 10–11/12.
+- **Đường 2:** chưa đạt A ở mức `xau` (0,904), phần đầu thành bảng 10–11/12. D (đậm): trước mục 13 là 48–58%; sau mục 13 đo được 98–100% theo từ ở `sach`/`vua` và 92% ở `xau` khi chấm riêng việc đọc kiểu chữ; trên docx hoàn chỉnh còn 72–83% vì chữ OCR sai dấu (xem mục 13.4).
 - "Căn lề đúng" chưa có cách đo trực tiếp; đang dùng "dòng giữ nguyên khi Word dựng lại" làm số đo thay thế.
+
+## 13. Đọc đậm và nghiêng từ ảnh (2026-11-28)
+
+### 13.1 Cách làm (`backend/app/convert/ink_style.py`, chỉ dùng numpy)
+
+Mỗi **từ Tesseract** (hộp từ đã có sẵn trong `from_scan`) được đo trên ảnh xám đã khử nghiêng:
+- **Đậm:** hai số đo, mỗi số chia cho trung vị của chính trang đó rồi lấy trung bình.
+  - *Khối mực* = tổng (giấy − điểm ảnh) / (rộng × cỡ chữ × độ đậm mực chuẩn của trang). Làm mờ không đổi tổng mực nên số này đứng vững ở scan nhoè, nơi đo bằng ngưỡng thì mất.
+  - *Độ dài đoạn mực ngang*, **bỏ 25% đoạn dài nhất** (thanh ngang của chữ hoa làm chữ hoa đậm bị lệch; bỏ chúng nâng F1 `xau` từ 0,83 lên 0,91).
+  - Đậm khi điểm > 1,17. Từ đứng riêng giữa chữ thường phải > 1,30 (nhiễu của chữ thường ở scan xấu lên tới ~1,25 còn chữ đậm thật hầu như thành cụm). Dòng có ≥ 85% chữ đậm thì cả dòng đậm.
+- **Nghiêng:** góc cắt làm các nét đứng thẳng nhất. Quyết cho **cả dòng**: cộng đường cong độ nét của mọi từ trong dòng (một từ ngắn như "Nội," không đủ nét đứng).
+- Từ dưới 3 chữ nhận kiểu của từ đáng tin liền trước. Từ OCR (model) đi theo từ Tesseract nó khớp (căn không dấu, sẵn có từ phép căn từ).
+- Tắt bằng `CONVERT_INK_STYLE=0`. Thay đổi ở `from_scan.py`: `read_page` tách thành `plan_page` (không cần OCR) + OCR + kiểu chữ.
+
+### 13.2 Chấm riêng việc đọc kiểu chữ (`python -m app.ocr.eval_style`, báo cáo `style-2026-11-28.md`)
+
+Không cần OCR bằng model: ghép từ Tesseract với từ của PDF gốc, lấy đậm/nghiêng của PDF làm đáp án (18.915 từ, 14 văn bản × 3 mức, trang 1).
+
+| Mức | Đậm recall / precision | Nghiêng recall / precision |
+|---|---|---|
+| `sach` | 99,8% / 99,6% | 99,6% / 99,0% |
+| `vua` | 98,0% / 98,9% | 99,6% / 98,9% |
+| `xau` | 92,1% / 90,6% | 87,9% / 98,7% |
+
+Bốn lần chỉnh làm số này tốt lên, mỗi lần đo lại: sửa dấu của góc cắt (nghiêng ra 0), luật "từ đậm đứng riêng" (precision `xau` 74% → 84%), cộng đường cong theo dòng (nghiêng `xau` 56% → 88%), bỏ đoạn mực dài (đậm `xau` F1 0,83 → 0,91). Ngưỡng chỉnh trên chính bộ này nên có nguy cơ khớp quá với 14 văn bản và phông Times New Roman.
+
+### 13.3 Trên docx hoàn chỉnh (E4, OCR thay bằng Tesseract để so tắt/bật; `convert-path2-2026-11-28-tess-{off,on}.md`)
+
+| Mức | Đậm R/P tắt | Đậm R/P bật | Nghiêng R/P tắt | Nghiêng R/P bật |
+|---|---|---|---|---|
+| `sach` | 54% / 79% | **80% / 84%** | 28% / 48% | **79% / 78%** |
+| `vua` | 55% / 80% | **83% / 83%** | 31% / 53% | **81% / 79%** |
+| `xau` | 45% / 77% | **72% / 72%** | 28% / 47% | **70% / 74%** |
+
+CER và F1 theo từ giống hệt giữa hai lượt, khổ giấy và thành phần NĐ30 tách riêng cũng không đổi. Số đoạn và căn lề chưa so.
+
+### 13.4 Còn thiếu và cần nhớ
+
+- **Chưa chạy với model OCR thật** (Docker Desktop tắt trong phiên này). Số ở 13.3 dùng Tesseract nên thấp hơn thật: phần lớn từ "bị sót đậm" là chữ HOA mất dấu (`VỀ` đọc thành `VE`) nên không khớp đáp án dù đã đánh dấu đậm. Cần chạy lại 42 trang với `CONVERT_OCR_CACHE` đặt sẵn (lần sau không gọi model nữa).
+- Chưa đo trên ảnh chụp thật. Ngưỡng nghiêng (độ nét ≥ 1,01) khá mỏng; ảnh chụp có phối cảnh hoặc cong giấy có thể tạo nghiêng giả.
+- Chưa áp khuôn NĐ30 cho "Căn cứ..." (nghiêng) và chưa tách đoạn khi kiểu nghiêng đổi giữa hai dòng (chỉ tách khi đậm đổi).
+- Chưa đo lại bố cục bằng Word (`eval_render`) sau thay đổi; kiểu chữ có thể làm đổi cách tách đoạn.
+- Phụ thuộc: bộ nhớ đệm OCR ở `data/eval/nd30-ocr-cache/` (đã gitignore).
