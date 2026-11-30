@@ -1,0 +1,47 @@
+# Phần tùy biến của dự án cho CliRelay (gateway.tranduyai.id.vn). KHÔNG sửa clirelay/docker-compose.yml
+# (đó là bản clone nguyên vẹn của upstream, nằm ngoài git của repo này: /clirelay/ trong .gitignore).
+# Chạy bằng infra/clirelay/up.ps1 (tự gộp hai file và chọn đúng thư mục dự án).
+
+services:
+  clirelay-init:
+    pull_policy: missing        # upstream để `always`: mỗi lần up lại kéo ảnh latest
+
+  cli-proxy-api:
+    pull_policy: missing
+    # Upstream mở 8317 ra mọi giao diện mạng (cả LAN). Ở đây chỉ nghe localhost:
+    # cloudflared (chạy trên máy này) tới được, máy khác trong mạng thì không.
+    ports: !override
+      - "127.0.0.1:8317:8317"   # API + /manage
+      - "127.0.0.1:8085:8085"   # các cổng callback OAuth khi thêm tài khoản bằng trình duyệt
+      - "127.0.0.1:1455:1455"
+      - "127.0.0.1:54545:54545"
+      - "127.0.0.1:51121:51121"
+      - "127.0.0.1:11451:11451"
+    mem_limit: 512m             # máy hẹp RAM (docs/05 mục 4.1); chỉnh sau khi đo bằng docker stats
+
+  # Sidecar tự cập nhật: cần docker.sock và gắn thư mục dự án cùng đường dẫn (không chạy được trên Windows),
+  # và sẽ tự kéo bản mới -> không muốn ở demo. Chỉ chạy khi gọi --profile updater.
+  clirelay-updater:
+    profiles: ["updater"]
+
+  # Cổng công khai: cloudflared -> 127.0.0.1:8318 -> nginx (chặn /manage, /v0/*) -> cli-proxy-api:8317.
+  # Cổng 8317 chỉ bind localhost cho quản trị viên; phần quản trị cần allow-remote: true trong config.yaml vì
+  # Docker Desktop làm mọi kết nối từ host trông như đến từ 172.x (không phải 127.0.0.1) -> nginx này là lớp chặn.
+  gateway-edge:
+    image: nginx:1.27-alpine
+    container_name: gateway-edge
+    ports:
+      - "127.0.0.1:8318:8318"
+    volumes:
+      - ${CLIRELAY_EDGE_CONF:?chạy qua infra/clirelay/up.ps1}:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      cli-proxy-api:
+        condition: service_healthy
+    mem_limit: 64m
+    restart: unless-stopped
+
+  postgres:
+    mem_limit: 256m
+
+  redis:
+    mem_limit: 128m
