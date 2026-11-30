@@ -56,17 +56,22 @@ class DbAuditSink:
 
 
 def record_usage(db: Session, user, model: str, usage: Usage, purpose: str = "chat") -> float:
+    row = usage_entry(model, usage, purpose, user.department, user_id=user.id)
+    db.add(row)
+    db.commit()
+    return row.cost_usd
+
+
+def usage_entry(model: str, usage: Usage, purpose: str, department: str, *,
+                user_id: int | None = None, employee_id: int | None = None):
     from app.models import UsageLog
 
-    c = cost_usd(model, usage)
-    db.add(UsageLog(
-        user_id=user.id, department=user.department, model=model, purpose=purpose,
+    return UsageLog(
+        user_id=user_id, employee_id=employee_id, department=department, model=model, purpose=purpose,
         input_tokens=usage.input_tokens, output_tokens=usage.output_tokens,
         cache_read_tokens=usage.cache_read_tokens, cache_write_tokens=usage.cache_write_tokens,
-        cost_usd=c,
-    ))
-    db.commit()
-    return c
+        cost_usd=cost_usd(model, usage),
+    )
 
 
 def month_spend(db: Session, user_id: int) -> float:

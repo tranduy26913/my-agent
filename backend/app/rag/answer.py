@@ -180,9 +180,9 @@ def ask(db: Session, question: str, p: Principal, as_of: date | None = None, aud
 
 def _audit(db: Session, p: Principal, question: str, as_of: date, r: AskResult, error: str = "") -> None:
     from app.models import AuditLog
-    from app.observability import cost_usd, record_usage
+    from app.observability import cost_usd, usage_entry
 
-    db.add(AuditLog(user_id=p.employee_id, event="rag_error" if error else "rag_ask", detail={
+    db.add(AuditLog(employee_id=p.employee_id, event="rag_error" if error else "rag_ask", detail={
         "error": error,
         "email": p.email, "question": question, "as_of": as_of.isoformat(),
         "retrieved": [{"cite": h.cite, "score": round(h.score, 5), "secret": h.is_secret} for h in r.hits],
@@ -190,7 +190,6 @@ def _audit(db: Session, p: Principal, question: str, as_of: date, r: AskResult, 
         "found": r.found, "model": r.model, "latency_ms": r.latency_ms,
         "cost_usd": round(cost_usd(r.model, r.usage), 6),
     }))
-    db.commit()
     if p.employee_id is not None and r.model != "fake":
-        user = type("U", (), {"id": p.employee_id, "department": p.department})()
-        record_usage(db, user, r.model, r.usage, purpose="rag")
+        db.add(usage_entry(r.model, r.usage, "rag", p.department, employee_id=p.employee_id))
+    db.commit()

@@ -11,6 +11,7 @@ import hashlib
 import logging
 import os
 import re
+import tempfile
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from pathlib import Path
@@ -26,7 +27,13 @@ from app.rag.acl import can_read, load_principal
 from app.rag.chunking import chunk_markdown, chunk_text
 from app.rag.embeddings import get_embedder
 from app.rag.ingest import extract_pages  # chỉ gọi, không sửa ingest.py (thuộc phiên làm OCR)
-from app.rag.kb_ingest import context_header, ingest_markdown, parse_frontmatter
+from app.rag.kb_ingest import (
+    context_header,
+    has_frontmatter,
+    ingest_markdown,
+    parse_frontmatter,
+    split_frontmatter,
+)
 
 log = logging.getLogger("kb")
 
@@ -349,10 +356,8 @@ def _frontmatter_meta(data: bytes) -> dict:
 
 
 def _strip_frontmatter(text: str) -> str:
-    if text.startswith("---"):
-        parts = text.split("---", 2)
-        if len(parts) == 3:
-            return parts[2]
+    if has_frontmatter(text):
+        return split_frontmatter(text)[1]
     return text
 
 
@@ -397,6 +402,12 @@ def build_chunks(
     return chunks, ocr_pages
 
 
+def _lock_original(db: Session, path: Path) -> None:
+    # Upload, rollback cleanup and last-reference deletion serialize on the same path.
+    key = int.from_bytes(hashlib.sha256(os.fsencode(os.path.normcase(path.resolve()))).digest()[:8], "big", signed=True)
+    db.execute(select(func.pg_advisory_xact_lock(key)))
+
+
 def save_original(data: bytes, sha: str, ext: str) -> tuple[Path, bool]:
     """Lưu bản gốc vào upload_dir/<sha256><đuôi>. Trả (đường dẫn, mới tạo?). Ghi tạm rồi đổi tên nên không
     bao giờ để lại tệp ghi dở. Cùng nội dung = cùng tên tệp (có thể được nhiều tài liệu dùng chung)."""
@@ -404,9 +415,13 @@ def save_original(data: bytes, sha: str, ext: str) -> tuple[Path, bool]:
     if dest.exists():
         return dest, False
     dest.parent.mkdir(parents=True, exist_ok=True)
-    tmp = dest.with_name(dest.name + ".part")
-    tmp.write_bytes(data)
-    os.replace(tmp, dest)
+    tmp = tempfile.NamedTemporaryFile(dir=dest.parent, suffix=".part", delete=False)
+    try:
+        with tmp:
+            tmp.write(data)
+        os.replace(tmp.name, dest)
+    finally:
+        Path(tmp.name).unlink(missing_ok=True)
     return dest, True
 
 
@@ -438,7 +453,7 @@ def upload_document(
     """Nạp một tài liệu mới. Toàn bộ ghi DB (tài liệu, chunk, thay thế bản cũ, audit) trong MỘT transaction.
 
     Nhánh xử lý:
-      - .md có frontmatter và meta = None -> kb_ingest.ingest_markdown (commit=False) trên bản đã lưu;
+      - .md có frontmatter (ưu tiên thông tin trong tệp) -> kb_ingest.ingest_markdown (commit=False) trên bản đã lưu;
       - còn lại -> dùng meta (tệp không tự mang đủ thông tin);
       - .md không frontmatter mà không có meta, hoặc tệp khác không có meta -> 422.
     Trùng doc_id -> 409 (kiểm trước, và bắt cả IntegrityError khi hai request chạy đua).
@@ -449,7 +464,9 @@ def upload_document(
         data = data.removeprefix(_BOM)  # BOM đứng trước "---" làm ingest_markdown báo thiếu frontmatter
     sha = hashlib.sha256(data).hexdigest()
 
-    use_frontmatter = ext == ".md" and meta is None
+    use_frontmatter = ext == ".md" and (
+        meta is None or re.match(rb"^---[ \t]*\r?$", data, re.MULTILINE) is not None
+    )
     if use_frontmatter:
         fm = _frontmatter_meta(data)
         doc_id, title = fm["doc_id"], str(fm["tieu_de"])
@@ -464,6 +481,7 @@ def upload_document(
         if len(title) > 256:
             raise KbError("Tiêu đề dài quá 256 ký tự", 422)
 
+    _lock_original(db, Path(settings.upload_dir) / f"{sha}{ext}")
     if db.execute(select(Document.id).where(Document.doc_id == doc_id)).first():
         raise KbError(f"Mã tài liệu {doc_id} đã có trong kho", 409)
 
@@ -507,12 +525,12 @@ def upload_document(
     except IntegrityError as e:  # hai request cùng doc_id chạy đua, lọt qua bước kiểm trước
         db.rollback()
         if created:
-            path.unlink(missing_ok=True)
+            _remove_stored_file(db, path.as_posix())
         raise KbError(f"Mã tài liệu {doc_id} đã có trong kho", 409) from e
     except BaseException:
         db.rollback()
         if created:
-            path.unlink(missing_ok=True)
+            _remove_stored_file(db, path.as_posix())
         raise
     return get_row(db, doc_id)
 
@@ -620,10 +638,11 @@ def _remove_stored_file(db: Session, source: str) -> None:
         path = Path(source).resolve()
         if not path.is_relative_to(Path(settings.upload_dir).resolve()):
             return
-        still_used = select(func.count()).select_from(Document).where(Document.source == source)
-        if db.execute(still_used).scalar_one():
-            return
-        path.unlink(missing_ok=True)
+        with db.begin():
+            _lock_original(db, path)
+            still_used = select(func.count()).select_from(Document).where(Document.source == source)
+            if not db.execute(still_used).scalar_one():
+                path.unlink(missing_ok=True)
     except OSError as e:  # tệp mồ côi vô hại hơn là làm lỗi một thao tác xoá đã commit
         log.warning("Không xoá được bản gốc của tài liệu đã gỡ: %s", type(e).__name__)
 

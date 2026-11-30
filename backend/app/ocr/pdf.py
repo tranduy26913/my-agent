@@ -85,15 +85,22 @@ class ImageDocument:
 
         try:
             self._img = Image.open(io.BytesIO(data))
-            self._img.load()
         except Exception as e:  # noqa: BLE001 - ảnh hỏng / decompression bomb
             raise UnsupportedFile("Không đọc được file ảnh (có thể bị hỏng hoặc quá lớn)") from e
-        _check_pixels(*self._img.size)
-        self.page_count = getattr(self._img, "n_frames", 1)
+        try:
+            _check_pixels(*self._img.size)
+            self.page_count = getattr(self._img, "n_frames", 1)
+        except Exception:
+            self._img.close()
+            raise
 
     def read(self, page_no: int) -> PageContent:
-        self._img.seek(page_no - 1)
-        return PageContent(image=self._img.convert("RGB"))
+        try:
+            self._img.seek(page_no - 1)
+            _check_pixels(*self._img.size)
+            return PageContent(image=self._img.convert("RGB"))
+        except (OSError, ValueError, EOFError) as e:
+            raise UnsupportedFile("Không đọc được dữ liệu ảnh") from e
 
     def close(self) -> None:
         self._img.close()

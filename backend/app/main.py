@@ -9,6 +9,7 @@ File này DÙNG CHUNG: /api/kb, /api/ocr, /api/me... đều đăng ký router �
 Mỗi router là một file trong app/api/, chỉ nhận request rồi gọi tầng nghiệp vụ (ADR-004).
 """
 
+import asyncio
 import logging
 import threading
 from contextlib import asynccontextmanager
@@ -24,8 +25,17 @@ log = logging.getLogger("api")
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # Chạy nền: DB tắt/chậm không được chặn API khởi động (/readyz sẽ báo 503 đúng tình trạng).
-    threading.Thread(target=jobs.startup, name="ocr-startup", daemon=True).start()
-    yield
+    stop = threading.Event()
+    worker = threading.Thread(target=jobs.maintain, args=(stop,), name="ocr-maintenance", daemon=True)
+    worker.start()
+    try:
+        yield
+    finally:
+        try:
+            await asyncio.to_thread(jobs.drain)
+        finally:
+            stop.set()
+            await asyncio.to_thread(worker.join, 6)
 
 
 def create_app() -> FastAPI:

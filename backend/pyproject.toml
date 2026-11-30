@@ -21,7 +21,7 @@ dependencies = [
   "pytesseract>=0.3.10",
   "pillow>=10.0",
   "numpy>=1.26",  # app/ocr/preprocess.py (trước đây chỉ có gián tiếp qua pgvector/fastembed)
-  "python-docx>=1.1",
+  "python-docx>=1.1.2",
   "fastembed>=0.4",
   "mcp>=1.2",
 ]

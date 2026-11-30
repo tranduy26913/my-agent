@@ -400,3 +400,77 @@ def test_chay_dua_cung_doc_id_tra_409_khong_phai_500(env, monkeypatch):
     assert r.status_code == 409, r.text
     assert saved_files(folder) == []
     assert db.execute(select(Document).where(Document.doc_id == "SVT-TB-777")).scalars().all().__len__() == 1
+
+
+def test_long_frontmatter_precedes_manual_access_settings(env):
+    c, *_ = env
+    md = FRONTMATTER_MD.format(extra="vai_tro_duoc_xem: [hr]\n").replace(
+        "doc_id:", "# " + "x" * 2400 + "\ndoc_id:"
+    ).replace("cong-khai", "han-che")
+    r = post(c, "long.md", md.encode(), MD, {**META, "visibility": "cong-khai"})
+    assert r.status_code == 201, r.text
+    assert r.json()["docId"] == "TEST-UP-001"
+    assert r.json()["visibility"] == "han-che" and r.json()["allowedRoles"] == ["hr"]
+
+
+def test_malformed_frontmatter_cannot_fall_back_to_form(env):
+    c, *_ = env
+    r = post(c, "bad.md", b"---\n[not, a, mapping]\n---\nbody", MD, META)
+    assert r.status_code == 422
+
+
+def test_docx_tables_follow_document_order():
+    import docx
+
+    from app.rag.ingest import extract_pages
+
+    document = docx.Document()
+    document.add_paragraph("Before")
+    table = document.add_table(rows=2, cols=2)
+    table.cell(0, 0).merge(table.cell(1, 0)).text = "Travel"
+    table.cell(0, 1).text = "300000"
+    table.cell(1, 1).add_table(rows=1, cols=1).cell(0, 0).text = "Receipt"
+    document.add_paragraph("After")
+    data = io.BytesIO()
+    document.save(data)
+    pages, count = extract_pages(data.getvalue(), "expense.docx")
+    assert count == 0
+    assert pages[0][1].split() == ["Before", "Travel", "300000", "Receipt", "After"]
+
+
+def test_rollback_cleanup_keeps_committed_reference(env, monkeypatch):
+    c, _, _, folder = env
+    original_cleanup = kb_service._remove_stored_file
+
+    def concurrent_commit(session, source):
+        # Another upload commits after this one rolled back, before cleanup gets the lock.
+        add_doc(session, "TEST-SHARED-1", source=source)
+        original_cleanup(session, source)
+
+    monkeypatch.setattr(kb_service, "_remove_stored_file", concurrent_commit)
+    r = post(c, "shared.md", PLAIN_MD.encode(), MD, {**META, "supersedes": "MISSING"})
+    assert r.status_code == 422
+    files = list(folder.iterdir())
+    assert len(files) == 1 and files[0].read_bytes() == PLAIN_MD.encode()
+
+
+def test_concurrent_original_writes_use_separate_temp_files(tmp_path, monkeypatch):
+    import threading
+    from concurrent.futures import ThreadPoolExecutor
+
+    monkeypatch.setattr(settings, "upload_dir", str(tmp_path))
+    publish = kb_service.os.replace
+    both_writing = threading.Barrier(2)
+    rename_lock = threading.Lock()
+
+    def synchronized_publish(source, destination):
+        both_writing.wait(timeout=5)
+        with rename_lock:
+            publish(source, destination)
+
+    monkeypatch.setattr(kb_service.os, "replace", synchronized_publish)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        writes = [pool.submit(kb_service.save_original, b"content", "same-hash", ".md") for _ in range(2)]
+        paths = [result.result()[0] for result in writes]
+    assert paths[0] == paths[1] and paths[0].read_bytes() == b"content"
+    assert [p.name for p in tmp_path.iterdir()] == ["same-hash.md"]

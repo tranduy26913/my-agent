@@ -10,6 +10,7 @@ Idempotent: băm (nội dung file + tên model embedding). Không đổi -> bỏ
 
 import argparse
 import hashlib
+import re
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
@@ -33,11 +34,27 @@ class ParsedDoc:
     body: str
 
 
+_DELIMITER = re.compile(r"^---[ \t]*\r?$", re.MULTILINE)
+
+
+def has_frontmatter(text: str) -> bool:
+    return bool(_DELIMITER.match(text))
+
+
+def split_frontmatter(text: str) -> tuple[str, str]:
+    parts = _DELIMITER.split(text, maxsplit=2)
+    if len(parts) != 3 or parts[0]:
+        raise ValueError("Frontmatter thiếu dòng phân cách ---")
+    return parts[1], parts[2]
+
+
 def parse_frontmatter(text: str) -> ParsedDoc:
-    if not text.startswith("---"):
+    if not has_frontmatter(text):
         raise ValueError("Thiếu frontmatter")
-    _, fm, body = text.split("---", 2)
+    fm, body = split_frontmatter(text)
     meta = yaml.safe_load(fm) or {}
+    if not isinstance(meta, dict):
+        raise ValueError("Frontmatter phải là một mapping YAML")
     for key in ("doc_id", "tieu_de", "pham_vi_truy_cap"):
         if not meta.get(key):
             raise ValueError(f"Frontmatter thiếu trường bắt buộc: {key}")

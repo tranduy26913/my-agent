@@ -153,3 +153,22 @@ def test_chuan_hoa_unicode_nfc(fake):
     text = service.recognize(png_bytes()).pages[0].text
     assert text == unicodedata.normalize("NFC", "Điều 3: Giờ làm việc")
     assert unicodedata.is_normalized("NFC", text)
+
+
+def test_image_limit_before_decode(monkeypatch):
+    from PIL.PngImagePlugin import PngImageFile
+
+    data = png_bytes((20, 20))
+    monkeypatch.setattr(settings, "ocr_max_pixels", 100)
+    monkeypatch.setattr(PngImageFile, "load", lambda *_: pytest.fail("image decoded before size check"))
+    with pytest.raises(FileTooLarge):
+        service.recognize(data)
+
+
+def test_tiff_checks_size_of_selected_frame(monkeypatch):
+    frames = [Image.new("RGB", (4, 4)), Image.new("RGB", (20, 20))]
+    buf = io.BytesIO()
+    frames[0].save(buf, format="TIFF", save_all=True, append_images=frames[1:])
+    monkeypatch.setattr(settings, "ocr_max_pixels", 100)
+    with pytest.raises(FileTooLarge):
+        service.recognize(buf.getvalue(), pages="2")

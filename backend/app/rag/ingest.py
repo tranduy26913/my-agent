@@ -23,6 +23,26 @@ def ocr_image(image) -> str:
     return pytesseract.image_to_string(image, lang=settings.ocr_lang)
 
 
+def _word_blocks(container):
+    from docx.text.paragraph import Paragraph
+
+    for block in container.iter_inner_content():
+        if isinstance(block, Paragraph):
+            yield block.text
+        else:
+            # row.cells repeats merged cells horizontally and vertically.
+            seen = set()
+            for row in block.rows:
+                values = []
+                for cell in row.cells:
+                    if cell._tc in seen:
+                        values.append("")
+                    else:
+                        values.append("\n".join(_word_blocks(cell)).strip())
+                        seen.add(cell._tc)
+                yield "\t".join(values)
+
+
 def extract_pages(data: bytes, filename: str) -> tuple[list[tuple[int, str]], int]:
     """Trả về [(số trang, text)], số trang phải OCR."""
     ext = Path(filename).suffix.lower()
@@ -32,7 +52,7 @@ def extract_pages(data: bytes, filename: str) -> tuple[list[tuple[int, str]], in
         import docx
 
         d = docx.Document(io.BytesIO(data))
-        return [(1, "\n\n".join(p.text for p in d.paragraphs))], 0
+        return [(1, "\n\n".join(_word_blocks(d)))], 0
     if ext in {".png", ".jpg", ".jpeg", ".tif", ".tiff", ".bmp"}:
         from PIL import Image
 

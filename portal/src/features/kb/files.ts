@@ -18,7 +18,7 @@ export type Inspection =
 
 /**
  * Kiểm tra sơ bộ trước khi gửi. Backend vẫn kiểm lại (không tin client).
- * Tệp Markdown bắt đầu bằng "---" và có `doc_id:` thì coi là đã đủ thông tin.
+ * Backend xác thực YAML khi dòng đầu là dấu mở frontmatter.
  */
 export async function inspectFile(file: File): Promise<Inspection> {
   const kind = fileKindOf(file.name);
@@ -30,7 +30,10 @@ export async function inspectFile(file: File): Promise<Inspection> {
     return { ok: false, reason: "Quá 25 MB" };
   }
   if (kind !== "md") return { ok: true, hasFrontmatter: false };
-  const head = (await file.slice(0, 2000).text()).replace(/^﻿/, "");
-  const hasFrontmatter = head.startsWith("---") && /^doc_id:/m.test(head);
+  const prefix = file.slice(0, 256);
+  let head = await prefix.text();
+  // Chỉ cần đọc tiếp nếu dấu phân cách có một dòng khoảng trắng rất dài.
+  if (prefix.size < file.size && /^---[ \t]*\r?$/.test(head)) head = await file.text();
+  const hasFrontmatter = /^---[ \t]*(?:\r?\n|$)/.test(head);
   return { ok: true, hasFrontmatter };
 }

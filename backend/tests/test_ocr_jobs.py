@@ -2,6 +2,7 @@
 
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
@@ -317,3 +318,49 @@ def test_job_bi_gian_doan_duoc_danh_dau_failed(env):
     by_id = {r.id: r for r in rows(env)}
     assert by_id["q"].status == by_id["r"].status == "failed" and "khởi động lại" in by_id["r"].error
     assert by_id["d"].status == "done"
+
+
+@pytest.mark.parametrize("per_user", [True, False])
+def test_concurrent_admission_keeps_last_slot(env, monkeypatch, per_user):
+    monkeypatch.setattr(settings, "ocr_job_queue_max", 4 if per_user else 1)
+    monkeypatch.setattr(settings, "ocr_job_max_active_per_user", 1 if per_user else 4)
+    monkeypatch.setattr(jobs, "_submit", lambda *_: None)
+    monkeypatch.setattr(jobs, "_owned_jobs", set())
+    ready = threading.Barrier(2)
+    data = png_bytes()
+
+    def submit(user):
+        with env.factory() as db:
+            ready.wait(timeout=5)
+            try:
+                jobs.create(db, user, data, engine="fake", pages=None)
+            except jobs.TooManyJobs:
+                return False
+            return True
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        assert sorted(pool.map(submit, [A, A if per_user else B])) == [False, True]
+    assert len(rows(env)) == 1
+
+
+def test_recovery_respects_other_worker_and_fences_expired_jobs(env, monkeypatch):
+    monkeypatch.setattr(jobs, "_submit", lambda *_: None)
+    monkeypatch.setattr(jobs, "_owned_jobs", set())
+    job_id = post(env, png_bytes(), mime="image/png").json()["job_id"]
+    now = datetime.now(UTC)
+    with env.factory() as db:
+        job = db.get(OcrJob, job_id)
+        job.lease_until = now - timedelta(seconds=1)
+        db.commit()
+        # The owner renews even while this file is still queued.
+        assert jobs.recover_interrupted(db) == 0
+        db.refresh(job)
+        assert jobs._aware(job.lease_until) > now
+        jobs._owned_jobs.clear()  # simulate maintenance in a different process
+        assert jobs.recover_interrupted(db) == 0
+        job.lease_until = now - timedelta(seconds=1)
+        db.commit()
+        assert jobs.recover_interrupted(db) == 1
+        assert not jobs._finish(db, job_id, status="done")
+    jobs._run(job_id, A, png_bytes(), "fake", None)
+    assert rows(env)[0].status == "failed"

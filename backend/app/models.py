@@ -176,6 +176,7 @@ class AuditLog(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     ts: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), index=True)
     user_id: Mapped[int | None] = mapped_column(Integer, index=True, nullable=True)
+    employee_id: Mapped[int | None] = mapped_column(Integer)
     conversation_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
     event: Mapped[str] = mapped_column(String(32))  # llm_call | tool_call | tool_denied | refusal | ...
     detail: Mapped[dict] = mapped_column(JSONB, default=dict)
@@ -185,7 +186,8 @@ class UsageLog(Base):
     __tablename__ = "usage_logs"
     id: Mapped[int] = mapped_column(primary_key=True)
     ts: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), index=True)
-    user_id: Mapped[int] = mapped_column(Integer, index=True)
+    user_id: Mapped[int | None] = mapped_column(Integer, index=True)
+    employee_id: Mapped[int | None] = mapped_column(Integer)
     department: Mapped[str] = mapped_column(String(64))
     model: Mapped[str] = mapped_column(String(64))
     purpose: Mapped[str] = mapped_column(String(32), default="chat")  # chat | reflection | miniapp
@@ -224,6 +226,7 @@ class OcrJob(Base):
     result: Mapped[list | None] = mapped_column(JSON, nullable=True)  # [{page, text, source, ms}]
     error: Mapped[str | None] = mapped_column(String(300), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    lease_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
