@@ -1,4 +1,5 @@
 from datetime import date
+from types import SimpleNamespace
 
 from sqlalchemy import select, text
 
@@ -8,11 +9,11 @@ from app.models import AuditLog, UsageLog
 from app.observability import month_spend, record_usage
 from app.rag.acl import Principal
 from app.rag.answer import AskResult, _audit
-from tests.kb_testkit import _kb_db, add_user  # noqa: F401
+from tests.kb_testkit import _kb_db  # noqa: F401
 
 
 def test_employee_and_api_user_with_same_id_are_accounted_separately(kb_db):
-    user = add_user(kb_db)
+    user = SimpleNamespace(id=1999999998, department="IT")
     principal = Principal("hr@example.test", "HR", employee_id=user.id)
     usage = Usage(input_tokens=2500)
     result = AskResult("OK", True, model="claude-sonnet-5-5", usage=usage)
